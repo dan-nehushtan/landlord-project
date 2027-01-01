@@ -5,20 +5,64 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>HouseLet: which home needs you today?</title>
     <meta name="description" content="See which rental home needs you first, and what it is costing you." />
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 3 14v15h26V14z' fill='%23123b3a'/><path d='M13 29v-9h6v9z' fill='%23fff'/></svg>" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 3 14v15h26V14z' fill='%231a1817'/><path d='M13 29v-9h6v9z' fill='%23fff'/></svg>" />
     <link rel="stylesheet" href="/client/style.css" />
   </head>
   <body>
-    <header>
-      <h1>House<span>Let</span></h1>
-      <dl id="totals"></dl>
-      <button id="reset" type="button" class="quiet">Reset demo data</button>
+    <a class="skip" href="#screen">Skip to content</a>
+    <header class="bar">
+      <a class="wordmark" href="#/">HouseLet</a>
+      <nav id="tabs" class="tabs" aria-label="Main">
+        <a href="#/">Today</a>
+        <a href="#/properties">Properties</a>
+        <a href="#/maintenance">Maintenance</a>
+        <a href="#/rent">Rent</a>
+        <a href="#/compliance">Compliance</a>
+        <a href="#/inventory">Inventory</a>
+      </nav>
+      <button id="reset" type="button" class="btn">Reset demo</button>
     </header>
-    <main>
-      <div id="map" aria-label="Map of properties"></div>
-      <aside id="side" aria-live="polite"><p class="note">Loading properties…</p></aside>
+
+    <main id="screen" tabindex="-1">
+      <p class="empty">Loading your homes…</p>
+      <noscript><p class="empty">HouseLet needs JavaScript switched on to show your homes.</p></noscript>
     </main>
-    <p id="message" role="alert" hidden></p>
+
+    <footer class="foot">
+      <p>A demo with invented homes and tenants.</p>
+      <button type="button" class="link" data-dialog="privacy">Privacy policy</button>
+      <button type="button" class="link" data-dialog="terms">Terms and conditions</button>
+    </footer>
+
+    <p id="toast" class="toast" role="status" hidden></p>
+
+    <dialog id="privacy" class="legal" aria-labelledby="privacy-title">
+      <h2 id="privacy-title">Privacy policy</h2>
+      <p>HouseLet is a public demo. Every home and tenant in the sample data is invented.</p>
+      <h3>What we store</h3>
+      <p>Anything you type, such as an issue or a tenant’s name, is saved in our database. Anyone with the link can see it until the demo is reset, so please do not enter real people’s details.</p>
+      <h3>What we do not do</h3>
+      <p>There are no accounts, no cookies, no advertising and no analytics trackers.</p>
+      <h3>Who else is involved</h3>
+      <p>Cloudflare hosts the site and database. To deliver and protect the site it handles technical data such as your IP address and keeps request logs.</p>
+      <h3>Removing something</h3>
+      <p>Press Reset demo to delete everything that visitors have added.</p>
+      <form method="dialog"><button class="btn btn-main">Close</button></form>
+    </dialog>
+
+    <dialog id="terms" class="legal" aria-labelledby="terms-title">
+      <h2 id="terms-title">Terms and conditions</h2>
+      <h3>A demo, not a live service</h3>
+      <p>HouseLet is here for you to try. Do not use it to run real homes. The data is shared by everyone and can be changed or reset at any time.</p>
+      <h3>Fair use</h3>
+      <p>Do not enter personal, confidential or offensive content, and do not try to disrupt the site.</p>
+      <h3>Figures and dates</h3>
+      <p>Money at stake, urgency and certificate dates are worked out from the sample data. They are not legal, financial or safety advice.</p>
+      <h3>No guarantee</h3>
+      <p>The demo is provided as it is, without any promise that it will be available or free of errors.</p>
+      <form method="dialog"><button class="btn btn-main">Close</button></form>
+    </dialog>
+
     <script type="module" src="/client/main.js"></script>
   </body>
 </html>
