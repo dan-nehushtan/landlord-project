@@ -1,55 +1,91 @@
-# HouseLet
+<p align="center"><img src="docs/logo.png" alt="HouseLet" width="360"></p>
 
-**Which home needs me today, and what is it costing me?**
+<h3 align="center">Which home needs me today, and what is it costing me?</h3>
 
-HouseLet is for the manager at a small company looking after about 20 rental homes. Rent, repairs, empty homes and certificates usually live in different places, so small problems get missed until they are expensive. HouseLet puts them in one list, in the order they should be dealt with.
+<p align="center"><a href="https://houselet.nehushtan.workers.dev"><strong>Open the live demo</strong></a></p>
 
-**Live demo:** https://houselet.nehushtan.workers.dev (invented homes and tenants, shared by everyone, with a Reset demo button)
+![The HouseLet home page: a zone map of 20 homes beside the Deal with first list](docs/home.png)
+
+HouseLet is a web app for the manager at a small company looking after about 20 rental homes. It puts urgent repairs, expired certificates, empty homes and late rent into one list, in the order they should be dealt with, with the money at stake beside each one.
+
+> **About this demo.** HouseLet was built and deployed in under an hour for a take-home assessment, using Claude Code. Every home and tenant is invented. There are no logins, so everyone shares the same data: change anything you like, then press **Reset demo**. [Known limits](#known-limits) lists what a one-hour build leaves out.
+
+## Why
+
+Rent sits in a spreadsheet, repairs in a phone and certificates in a drawer. With 20 homes, nobody can see what needs doing first, so small problems get missed until they are expensive.
+
+HouseLet is worth paying for if it does three things:
+
+- **Stops safety problems being missed,** such as a dead smoke alarm or an expired gas certificate
+- **Cuts the days a home sits empty,** because that income can never be earned back
+- **Catches late rent the day after it was due**
+
+## Features
+
+| Tab | What you can do |
+|---|---|
+| **Today** | See the ranked list, a map you can drag and zoom, money in and out, rent due soon and move-ins |
+| **Properties** | Open any home to see its tenant, rent, repairs, certificates, documents and past issues |
+| **Maintenance** | Report an issue, including ones you name yourself, and move it from reported to quoted, approved and fixed |
+| **Rent** | See what is overdue and mark it as paid |
+| **Compliance** | Track certificates and which documents each tenant still has to sign |
+| **Inventory** | Keep count of spare parts, and see them on the repairs they could fix |
+| **Ask** | Get a morning summary, or ask a question about any home |
+
+Every action can be undone, and it all works on a phone.
+
+<p align="center">
+  <img src="docs/property.png" alt="One home opened beside the map, with its rent, maintenance, compliance and documents" width="72%">
+  <img src="docs/phone.png" alt="The Today page on a phone" width="24%">
+</p>
 
 ## Try it in two minutes
 
-1. Open the demo. The numbers on the map match the **Deal with first** list.
+1. Open the [live demo](https://houselet.nehushtan.workers.dev). The numbers on the map match the **Deal with first** list.
 2. Open **41 Tansy Road**, which is empty and ready to let. Enter a made-up name and mark it as let. Its pin turns green and the total falls.
 3. Open any green home and report a repair. Quote it at £300, record the owner's approval, then mark it fixed.
-4. Made a mistake? Everything has an undo.
-5. Press **Ask** and choose "What do I need to know this morning?"
+4. Press **Ask** and choose "What do I need to know this morning?"
 
 ## How homes are ranked
 
-| Level | What puts a home there | Order within the level |
-|---|---|---|
-| 1. Cannot wait | Smoke or CO alarm not working, an expired certificate | Oldest first |
-| 2. Major repair | No heating or hot water, serious leak, no power, outside door won't lock | Oldest first |
-| 3. Ready to let | Empty, clean, repaired, in date, and nobody lined up | Most money lost first |
-| 4. Everything else | Late rent, everyday repairs, homes not ready to let | Most money at stake first |
+![Each home is asked four questions in order. The first yes decides its level, and four noes make it green](docs/ranking.svg)
+
+Safety always comes before money. Within levels 1 and 2 the oldest problem goes first. Within levels 3 and 4 the most money at stake goes first.
 
 - **Money at stake** = overdue rent + rent lost while empty + quoted repairs not yet fixed.
 - **Rent lost while empty** = monthly rent x 12 / 365 x days empty.
-- **Ready to let ranks above late rent** because an empty day can never be earned back, while late rent is still owed.
-- **Rent** is overdue, and red, from the day after it was due.
+- **Ready to let** means empty, clean, repaired, with every certificate in date and no new tenant lined up. It ranks above late rent, because late rent is still owed while an empty day is gone for good.
 - **Repairs over £250** wait for the owner's approval, unless they are urgent.
-- **Red pin:** levels 1 to 3, or overdue rent. **Amber:** any other open repair or empty home. **Green:** nothing to do.
 
-## How it is built
+## How the code works
 
-One Cloudflare Worker, one D1 database and plain JavaScript, with no framework.
+HouseLet is one Cloudflare Worker, one D1 database and plain JavaScript, with no framework.
 
-| File | What it does |
+![How the files fit together: the browser calls worker.js, which uses actions.js or ask.js, then database.js and rules.js](docs/files.svg)
+
+| File in `src` | Its one job |
 |---|---|
-| `src/rules.js` | Every business rule, as plain functions with no database or browser code |
-| `src/worker.js` | The API: one small function for each action |
-| `src/ask.js` | The assistant |
-| `src/seed.js` | The sample data and the demo reset |
-| `client/` | Screens, map and styles |
-| `migrations/` | The database tables |
+| `worker.js` | The front door: finds the right action and replies with the recalculated dashboard |
+| `actions.js` | One small function for each thing the manager can do |
+| `checks.js` | Checks what people type and explains what is wrong |
+| `database.js` | Reads and writes the database |
+| `rules.js` | Every business rule, with no database or browser code |
+| `ask.js` | The assistant and the morning summary |
+| `seed.js` | The sample data and the demo reset |
 
-Three decisions matter most:
+The pages, map and styles are in `client`, the database tables in `migrations` and the tests in `test`.
 
-- **Only facts are stored.** Pin colours, the list order and the totals are always calculated from the records, so they cannot disagree with each other or go out of date.
-- **The server guards every step.** An action only works from the right starting point, so double clicks and old browser tabs cannot skip approval or pay rent twice.
-- **AI explains, it does not decide.** Ranking and money are worked out in code. The morning summary is also written by code, because it has to be right. The AI model only answers other questions from those finished facts, and there is a daily limit to cap its cost.
+### What happens when you press a button
 
-## Run it
+![A button press is checked twice, saved, then the whole dashboard is recalculated. A refused step saves nothing](docs/action.svg)
+
+Three decisions shape the code:
+
+- **Only facts are stored.** Pin colours, the list order and the totals are always worked out from the records, so they cannot disagree or go out of date.
+- **The server guards every step.** Double clicks and old browser tabs cannot skip an approval or pay rent twice.
+- **AI explains, it does not decide.** Code does the ranking and the sums. It also writes the morning summary, because an early AI version got the rent dates wrong. The AI model answers other questions from those finished facts, with a daily limit to cap the cost.
+
+## Run it yourself
 
 You need Node 24 and a Cloudflare account.
 
@@ -58,17 +94,17 @@ npm install
 npx cf auth login
 npm run db:local     # create the local tables
 npm run dev          # then press Reset demo to load the sample data
-npm test             # the rules
-npm run test:flow    # every action and its undo, against the local copy
+npm test             # test the rules
+npm run test:flow    # test the workflow and undo against the local copy
 ```
 
-To deploy your own copy, create a D1 database with `npx cf d1 create --name houselet`. Put its ID in `cloudflare.config.ts` and `package.json`, then run `npm run db:live` and `npm run deploy`.
+To deploy your own copy, run `npx cf d1 create --name houselet`. Put the new database ID in `cloudflare.config.ts` and `package.json`, then run `npm run db:live` and `npm run deploy`.
 
 ## Known limits
 
-- There are no logins, so anyone with the link can change the demo data.
+- Anyone with the link can change the demo data, because there are no logins.
 - Monthly rent charges are not created automatically. The sample data includes the next one for each tenant.
-- Documents are a record of what has been signed. The files themselves are not stored.
+- Documents record what has been signed. The files themselves are not stored.
 - AI answers can be wrong, and the app says so.
 - The privacy policy and terms describe this demo. A real service would need them checked by a solicitor.
 

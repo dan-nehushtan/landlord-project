@@ -1,9 +1,22 @@
 import { enableMap } from "./map.js";
-import { complianceView, inventoryView, maintenanceView, propertiesView, rentView, todayView } from "./views.js";
+import {
+  complianceView,
+  inventoryView,
+  maintenanceView,
+  propertiesView,
+  rentView,
+  todayView,
+} from "./views.js";
 
 const $ = (selector) => document.querySelector(selector);
 const screen = $("#screen");
-const VIEWS = { properties: propertiesView, maintenance: maintenanceView, rent: rentView, compliance: complianceView, inventory: inventoryView };
+const VIEWS = {
+  properties: propertiesView,
+  maintenance: maintenanceView,
+  rent: rentView,
+  compliance: complianceView,
+  inventory: inventoryView,
+};
 let dashboard = null;
 
 // The address after # says what is open, so refresh, back and shared links work.
@@ -11,7 +24,9 @@ function render() {
   if (!dashboard) return;
   const [name, id] = location.hash.replace(/^#\/?/, "").split("/");
   const view = VIEWS[name];
-  screen.innerHTML = view ? view(dashboard) : todayView(dashboard, name === "property" ? Number(id) : undefined);
+  screen.innerHTML = view
+    ? view(dashboard)
+    : todayView(dashboard, name === "property" ? Number(id) : undefined);
   enableMap();
   for (const tab of document.querySelectorAll("#tabs a")) {
     const current = tab.hash === (view ? `#/${name}` : "#/");
@@ -24,7 +39,11 @@ function toast(text, isError = false, undo = null) {
   const box = $("#toast");
   box.textContent = text;
   if (undo) {
-    const button = Object.assign(document.createElement("button"), { type: "button", className: "link", textContent: "Undo" });
+    const button = Object.assign(document.createElement("button"), {
+      type: "button",
+      className: "link",
+      textContent: "Undo",
+    });
     button.addEventListener("click", () => send(undo, {}, "Undone"));
     box.append(button);
   }
@@ -35,9 +54,15 @@ function toast(text, isError = false, undo = null) {
 }
 
 async function request(path, body) {
-  const response = await fetch(path, body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const response = await fetch(
+    path,
+    body && { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+  );
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw Object.assign(new Error(data.error ?? "Something went wrong. Please try again."), { status: response.status });
+  if (!response.ok)
+    throw Object.assign(new Error(data.error ?? "Something went wrong. Please try again."), {
+      status: response.status,
+    });
   return data;
 }
 
@@ -83,7 +108,8 @@ document.addEventListener("submit", async (event) => {
 });
 
 $("#reset").addEventListener("click", () => {
-  if (confirm("Put the sample data back to how it started? This affects everyone using the demo.")) send("/api/reset", {}, "Demo reset");
+  if (confirm("Put the sample data back to how it started? This affects everyone using the demo."))
+    send("/api/reset", {}, "Demo reset");
 });
 
 for (const button of document.querySelectorAll("[data-dialog]")) {
@@ -97,8 +123,20 @@ const openHome = () => {
 };
 
 $("#open-ask").addEventListener("click", () => {
-  const ideas = [openHome() && "What is going on at this home?", "What do I need to know this morning?", "Which rent is overdue?"].filter(Boolean);
-  $("#ask-ideas").replaceChildren(...ideas.map((text) => Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: text })));
+  const ideas = [
+    openHome() && "What is going on at this home?",
+    "What do I need to know this morning?",
+    "Which rent is overdue?",
+  ].filter(Boolean);
+  $("#ask-ideas").replaceChildren(
+    ...ideas.map((text) =>
+      Object.assign(document.createElement("button"), {
+        type: "button",
+        className: "btn",
+        textContent: text,
+      }),
+    ),
+  );
   $("#ask").showModal();
   $("#ask-form").question.focus();
 });
@@ -117,7 +155,9 @@ $("#ask-form").addEventListener("submit", async (event) => {
   answer.hidden = false;
   answer.textContent = "Looking through your homes…";
   try {
-    answer.textContent = (await request("/api/ask", { question: form.question.value, homeId: openHome()?.id })).answer;
+    answer.textContent = (
+      await request("/api/ask", { question: form.question.value, homeId: openHome()?.id })
+    ).answer;
   } catch (error) {
     answer.textContent = error.status ? error.message : "Could not reach HouseLet. Please try again.";
   }
@@ -125,10 +165,16 @@ $("#ask-form").addEventListener("submit", async (event) => {
 });
 
 // Pointing at a list row lights up its pin, and the other way round.
-for (const [type, on] of [["mouseover", true], ["mouseout", false], ["focusin", true], ["focusout", false]]) {
+for (const [type, on] of [
+  ["mouseover", true],
+  ["mouseout", false],
+  ["focusin", true],
+  ["focusout", false],
+]) {
   document.addEventListener(type, (event) => {
     const id = event.target.closest?.("[data-home]")?.dataset.home;
-    if (id) document.querySelectorAll(`[data-home="${id}"]`).forEach((el) => el.classList.toggle("is-hot", on));
+    if (id)
+      document.querySelectorAll(`[data-home="${id}"]`).forEach((el) => el.classList.toggle("is-hot", on));
   });
 }
 

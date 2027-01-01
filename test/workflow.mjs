@@ -4,16 +4,27 @@ import assert from "node:assert/strict";
 
 const base = process.argv[2] ?? "http://localhost:5173";
 async function call(path, body, expected = 200) {
-  const response = await fetch(base + path, body === undefined ? {} : { method: "POST", body: JSON.stringify(body) });
+  const response = await fetch(
+    base + path,
+    body === undefined ? {} : { method: "POST", body: JSON.stringify(body) },
+  );
   const data = await response.json();
   assert.equal(response.status, expected, `${path}: ${JSON.stringify(data).slice(0, 200)}`);
   return data;
 }
 const find = (d, id) => d.properties.find((p) => p.id === id);
-const sumsMatch = (d) => assert.equal(d.totals.atStake, d.properties.reduce((t, p) => t + p.atStake, 0));
+const sumsMatch = (d) =>
+  assert.equal(
+    d.totals.atStake,
+    d.properties.reduce((t, p) => t + p.atStake, 0),
+  );
 
 let d = await call("/api/reset", {});
-assert.deepEqual(d.properties.slice(0, 3).map((p) => p.id), [15, 2, 11], "expired gas certificate, dead alarm, then the oldest major repair");
+assert.deepEqual(
+  d.properties.slice(0, 3).map((p) => p.id),
+  [15, 2, 11],
+  "expired gas certificate, dead alarm, then the oldest major repair",
+);
 
 // An everyday repair over £250: report, quote, approve, fix.
 d = await call("/api/properties/12/issues", { type: "repair", description: "Broken <b>gate</b>" });
@@ -85,7 +96,8 @@ async function roundTrip(action, body, undo) {
   const after = await call(action, body);
   assert.notDeepEqual(after, before, `${action} should change something`);
   const undone = await call(typeof undo === "function" ? undo(after) : undo, {});
-  const ignoreIds = (data) => JSON.parse(JSON.stringify(data, (key, value) => (key === "id" ? undefined : value)));
+  const ignoreIds = (data) =>
+    JSON.parse(JSON.stringify(data, (key, value) => (key === "id" ? undefined : value)));
   assert.deepEqual(ignoreIds(undone), ignoreIds(before), `${action} should undo cleanly`);
 }
 const lateCharge = find(d, 3).charges.find((c) => !c.paid_date && c.due_date < d.today).id;
@@ -94,17 +106,41 @@ const unsigned = find(d, 13).documents.find((x) => !x.signed_on).id;
 const spare = d.stock[0].id;
 await roundTrip(`/api/charges/${lateCharge}/paid`, {}, `/api/charges/${lateCharge}/undo`);
 await roundTrip(`/api/issues/${leak}/fix`, {}, `/api/issues/${leak}/undo`);
-await roundTrip(`/api/issues/${find(d, 6).issues[0].id}/approve`, {}, `/api/issues/${find(d, 6).issues[0].id}/undo`);
-await roundTrip(`/api/issues/${find(d, 7).issues[0].id}/quote`, { quotePence: 30_000 }, `/api/issues/${find(d, 7).issues[0].id}/undo`);
-await roundTrip("/api/properties/12/issues", { type: "other", customLabel: "Gas smell", customLevel: "1", description: "By the meter" }, (x) => `/api/issues/${find(x, 12).issues[0].id}/undo`);
-await roundTrip("/api/properties/4/let", { tenantName: "Nadia Marsh", moveIn: d.today }, "/api/properties/4/let/undo");
+await roundTrip(
+  `/api/issues/${find(d, 6).issues[0].id}/approve`,
+  {},
+  `/api/issues/${find(d, 6).issues[0].id}/undo`,
+);
+await roundTrip(
+  `/api/issues/${find(d, 7).issues[0].id}/quote`,
+  { quotePence: 30_000 },
+  `/api/issues/${find(d, 7).issues[0].id}/undo`,
+);
+await roundTrip(
+  "/api/properties/12/issues",
+  { type: "other", customLabel: "Gas smell", customLevel: "1", description: "By the meter" },
+  (x) => `/api/issues/${find(x, 12).issues[0].id}/undo`,
+);
+await roundTrip(
+  "/api/properties/4/let",
+  { tenantName: "Nadia Marsh", moveIn: d.today },
+  "/api/properties/4/let/undo",
+);
 await roundTrip("/api/properties/9/handover", {}, "/api/properties/9/handover/undo");
 const gasId = find(d, 15).certificates.find((c) => c.type === "gas").id;
 await roundTrip(`/api/certificates/${gasId}/renew`, {}, `/api/certificates/${gasId}/undo`);
 await roundTrip(`/api/documents/${unsigned}/sign`, {}, `/api/documents/${unsigned}/undo`);
-await roundTrip("/api/properties/13/documents", { name: "Pet agreement" }, (x) => `/api/documents/${find(x, 13).documents.at(-1).id}/remove`);
+await roundTrip(
+  "/api/properties/13/documents",
+  { name: "Pet agreement" },
+  (x) => `/api/documents/${find(x, 13).documents.at(-1).id}/remove`,
+);
 await roundTrip(`/api/stock/${spare}/use`, {}, `/api/stock/${spare}/add`);
-await roundTrip("/api/stock", { name: "Door handles", quantity: "3", minimum: "1" }, (x) => `/api/stock/${x.stock.find((s) => s.name === "Door handles").id}/remove`);
+await roundTrip(
+  "/api/stock",
+  { name: "Door handles", quantity: "3", minimum: "1" },
+  (x) => `/api/stock/${x.stock.find((s) => s.name === "Door handles").id}/remove`,
+);
 await call("/api/properties/12/let/undo", {}, 409);
 await call("/api/properties/4/documents", { name: "No tenant here" }, 409);
 await call("/api/properties/12/issues", { type: "other", description: "No name given" }, 400);

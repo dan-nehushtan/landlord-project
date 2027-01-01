@@ -1,5 +1,10 @@
 const money = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
-const day = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Europe/London" });
+const day = new Intl.DateTimeFormat("en-GB", {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  timeZone: "Europe/London",
+});
 
 // Whole pounds stay short (£640), anything else shows its pence (£2,347.40).
 export const pounds = (pence) => money.format(pence / 100).replace(/\.00$/, "");

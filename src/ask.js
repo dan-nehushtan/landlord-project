@@ -1,10 +1,12 @@
 // The assistant only explains what the rules have already worked out. It gets
 // the finished dashboard as plain facts and never ranks, adds up or changes data.
 import { date, days, pounds } from "../client/format.js";
+import { ActionError, cleanText } from "./checks.js";
+import { loadDashboard, today as currentDay, writeOne } from "./database.js";
 import { CERTIFICATE_TYPES, certificateState, daysBetween, labelOf, levelOf } from "./rules.js";
 
 const MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
-export const DAILY_LIMIT = 200;
+const DAILY_LIMIT = 200;
 
 const INSTRUCTIONS = `You are the assistant inside HouseLet, used by someone who manages rental homes.
 Answer only from the FACTS. If the answer is not there, say HouseLet does not hold it.
@@ -18,7 +20,9 @@ const list = (items) => (items.length ? items.join("; ") : "none");
 
 function rentLists({ today, properties }) {
   const unpaid = properties
-    .flatMap((p) => p.charges.filter((c) => !c.paid_date).map((c) => ({ p, c, inDays: daysBetween(today, c.due_date) })))
+    .flatMap((p) =>
+      p.charges.filter((c) => !c.paid_date).map((c) => ({ p, c, inDays: daysBetween(today, c.due_date) })),
+    )
     .sort((a, b) => a.inDays - b.inDays);
   const line = ({ p, c, inDays }) =>
     `${p.address}: ${pounds(c.amount_pence)}, ${inDays < 0 ? `${days(-inDays)} late` : inDays === 0 ? "due today" : `due in ${days(inDays)}`}`;
@@ -33,33 +37,50 @@ export function morningSummary(dashboard) {
   const { properties, totals, today } = dashboard;
   const queue = properties.filter((p) => p.rank);
   const { overdue, soon } = rentLists(dashboard);
-  const moves = properties.filter((p) => p.moveIn).map((p) => `${p.address}: ${p.nextTenant} moves in on ${date(p.moveIn)}${p.handoverDone ? "" : ", cleaning and handover still to do"}`);
+  const moves = properties
+    .filter((p) => p.moveIn)
+    .map(
+      (p) =>
+        `${p.address}: ${p.nextTenant} moves in on ${date(p.moveIn)}${p.handoverDone ? "" : ", cleaning and handover still to do"}`,
+    );
   const section = (title, lines) => (lines.length ? [`${title}\n${lines.join("\n")}`] : []);
   return [
     `${date(today)}: ${queue.length} of ${properties.length} homes need you, ${totals.urgent} urgently. ${pounds(totals.atStake)} is at stake.`,
-    ...section("Deal with first", queue.slice(0, 5).map((p) => `${p.rank}. ${p.address}: ${p.reasons[0]}`)),
+    ...section(
+      "Deal with first",
+      queue.slice(0, 5).map((p) => `${p.rank}. ${p.address}: ${p.reasons[0]}`),
+    ),
     ...section("Overdue rent", overdue),
     ...section("Rent due in the next 7 days", soon),
     ...section("Moving in", moves),
   ].join("\n\n");
 }
 
-export function factsFor(dashboard) {
+function factsFor(dashboard) {
   const { today, properties, totals, cash, stock } = dashboard;
   const { overdue, soon } = rentLists(dashboard);
   const renewals = properties
     .flatMap((p) => p.certificates.map((c) => ({ p, c, state: certificateState(c, today) })))
     .filter(({ state }) => state !== "ok")
-    .map(({ p, c, state }) => `${p.address}: ${CERTIFICATE_TYPES[c.type].label}, ${state === "expired" ? "expired" : "due"} ${date(c.expires_on)}`);
+    .map(
+      ({ p, c, state }) =>
+        `${p.address}: ${CERTIFICATE_TYPES[c.type].label}, ${state === "expired" ? "expired" : "due"} ${date(c.expires_on)}`,
+    );
   const homes = properties.map((p) => {
-    const issue = (i) => `${labelOf(i)} (${i.description}), ${i.status}${i.quote_pence ? `, quote ${pounds(i.quote_pence)}` : ""}${levelOf(i) ? ", urgent" : ""}`;
+    const issue = (i) =>
+      `${labelOf(i)} (${i.description}), ${i.status}${i.quote_pence ? `, quote ${pounds(i.quote_pence)}` : ""}${levelOf(i) ? ", urgent" : ""}`;
     const unpaid = p.charges.filter((c) => !c.paid_date);
-    const rent = (c) => `${pounds(c.amount_pence)} due ${date(c.due_date)}${c.due_date < today ? " OVERDUE" : ""}`;
+    const rent = (c) =>
+      `${pounds(c.amount_pence)} due ${date(c.due_date)}${c.due_date < today ? " OVERDUE" : ""}`;
     return [
       `${p.rank ? `Priority ${p.rank}` : "Nothing to do"}: ${p.address}, ${p.area}`,
       `Why: ${list(p.reasons)}`,
       `At stake: ${pounds(p.atStake)} (late rent ${pounds(p.stake.rent)}, lost while empty ${pounds(p.stake.empty)}, repairs ${pounds(p.stake.repairs)})`,
-      p.tenant ? `Tenant: ${p.tenant}` : p.nextTenant ? `Empty, ${p.nextTenant} moves in ${date(p.moveIn)}` : "Empty, no tenant lined up",
+      p.tenant
+        ? `Tenant: ${p.tenant}`
+        : p.nextTenant
+          ? `Empty, ${p.nextTenant} moves in ${date(p.moveIn)}`
+          : "Empty, no tenant lined up",
       `Monthly rent ${pounds(p.rent_pence)}. Unpaid: ${list(unpaid.map(rent))}`,
       `Open issues: ${list(p.issues.filter((i) => i.status !== "fixed").map(issue))}`,
       `Fixed issues: ${list(p.issues.filter((i) => i.status === "fixed").map(issue))}`,
@@ -80,18 +101,44 @@ export function factsFor(dashboard) {
   ].join("\n\n");
 }
 
-export async function ask(ai, dashboard, question, homeId) {
+async function ask(ai, dashboard, question, homeId) {
   const open = dashboard.properties.find((p) => p.id === homeId);
   if (!open && /\b(morning|summar|today)/i.test(question)) return morningSummary(dashboard);
-  const viewing = open ? `\n\nThe manager is looking at ${open.address}. "This home" or "this property" means that one.` : "";
+  const viewing = open
+    ? `\n\nThe manager is looking at ${open.address}. "This home" or "this property" means that one.`
+    : "";
   const { response } = await ai.run(MODEL, {
     messages: [
       { role: "system", content: `${INSTRUCTIONS}\n\nFACTS\n${factsFor(dashboard)}${viewing}` },
-      { role: "user", content: `Question: ${question}\n\nAnswer from the FACTS only. If this is not about the homes, say so and stop.` },
+      {
+        role: "user",
+        content: `Question: ${question}\n\nAnswer from the FACTS only. If this is not about the homes, say so and stop.`,
+      },
     ],
     max_tokens: 350,
     temperature: 0.1,
   });
   if (typeof response !== "string" || !response.trim()) throw new Error("The model returned no text");
   return response.trim();
+}
+
+export async function answerQuestion(env, { question, homeId }) {
+  const text = cleanText(question, 300, "Your question");
+  // Count first, in one step, so a burst of questions cannot slip past the limit.
+  await writeOne(
+    env.DB.prepare(
+      "INSERT INTO questions_per_day (day, count) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET count = count + 1 WHERE count < ?",
+    ).bind(currentDay(), DAILY_LIMIT),
+    "The assistant has reached today's limit for this demo. Please try again tomorrow.",
+  );
+  const dashboard = await loadDashboard(env.DB);
+  try {
+    return await ask(env.AI, dashboard, text, homeId);
+  } catch (error) {
+    console.error(error);
+    throw new ActionError(
+      503,
+      "The assistant is not available right now. Deal with first is still up to date.",
+    );
+  }
 }

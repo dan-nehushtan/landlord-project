@@ -2,7 +2,10 @@
 // relative positions, so the map is easy to read without being a street map.
 import { esc, pounds } from "./format.js";
 
-const WEST = -0.34, EAST = 0.11, NORTH = 51.625, SOUTH = 51.355;
+const WEST = -0.34,
+  EAST = 0.11,
+  NORTH = 51.625,
+  SOUTH = 51.355;
 const x = (lng) => ((lng - WEST) / (EAST - WEST)) * 100;
 const y = (lat) => ((NORTH - lat) / (NORTH - SOUTH)) * 100;
 const points = (list) => list.map(([lng, lat]) => [x(lng), y(lat)]);
@@ -19,18 +22,67 @@ function curve(list) {
 
 // The river and zones run well past the edges, so dragging never shows a blank.
 const THAMES = [
-  [-0.8, 51.4], [-0.35, 51.44], [-0.307, 51.457], [-0.288, 51.486], [-0.25, 51.474], [-0.228, 51.487], [-0.213, 51.467], [-0.185, 51.462],
-  [-0.165, 51.482], [-0.124, 51.486], [-0.121, 51.506], [-0.087, 51.509], [-0.05, 51.504], [-0.033, 51.51], [-0.028, 51.49],
-  [-0.008, 51.483], [0.0, 51.494], [0.006, 51.508], [0.03, 51.498], [0.065, 51.496], [0.12, 51.508], [0.25, 51.5], [0.6, 51.48],
+  [-0.8, 51.4],
+  [-0.35, 51.44],
+  [-0.307, 51.457],
+  [-0.288, 51.486],
+  [-0.25, 51.474],
+  [-0.228, 51.487],
+  [-0.213, 51.467],
+  [-0.185, 51.462],
+  [-0.165, 51.482],
+  [-0.124, 51.486],
+  [-0.121, 51.506],
+  [-0.087, 51.509],
+  [-0.05, 51.504],
+  [-0.033, 51.51],
+  [-0.028, 51.49],
+  [-0.008, 51.483],
+  [0.0, 51.494],
+  [0.006, 51.508],
+  [0.03, 51.498],
+  [0.065, 51.496],
+  [0.12, 51.508],
+  [0.25, 51.5],
+  [0.6, 51.48],
 ];
 const shape = (list) => `M${points(list).join("L")}Z`;
 const ZONES = {
-  west: [[-0.8, 51.669], [-0.165, 51.553], [-0.165, 51.3], [-0.8, 51.3]],
-  north: [[-0.8, 51.9], [0.0205, 51.9], [-0.06, 51.562], [-0.165, 51.553], [-0.8, 51.669]],
-  central: [[-0.165, 51.553], [-0.06, 51.562], [-0.068, 51.47], [-0.165, 51.47]],
-  east: [[0.0205, 51.9], [0.6, 51.9], [0.6, 51.44], [-0.068, 51.44], [-0.068, 51.47], [-0.06, 51.562]],
+  west: [
+    [-0.8, 51.669],
+    [-0.165, 51.553],
+    [-0.165, 51.3],
+    [-0.8, 51.3],
+  ],
+  north: [
+    [-0.8, 51.9],
+    [0.0205, 51.9],
+    [-0.06, 51.562],
+    [-0.165, 51.553],
+    [-0.8, 51.669],
+  ],
+  central: [
+    [-0.165, 51.553],
+    [-0.06, 51.562],
+    [-0.068, 51.47],
+    [-0.165, 51.47],
+  ],
+  east: [
+    [0.0205, 51.9],
+    [0.6, 51.9],
+    [0.6, 51.44],
+    [-0.068, 51.44],
+    [-0.068, 51.47],
+    [-0.06, 51.562],
+  ],
 };
-const LABELS = [["North", -0.13, 51.611], ["West", -0.25, 51.53], ["Central", -0.118, 51.522], ["East", 0.056, 51.57], ["South", -0.2, 51.405]];
+const LABELS = [
+  ["North", -0.13, 51.611],
+  ["West", -0.25, 51.53],
+  ["Central", -0.118, 51.522],
+  ["East", 0.056, 51.57],
+  ["South", -0.2, 51.405],
+];
 
 export function mapView(properties, selectedId) {
   const pins = [...properties].reverse().map((p) => {
@@ -51,7 +103,9 @@ export function mapView(properties, selectedId) {
   <section class="map" aria-label="Map of homes by zone">
     <div class="world">
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-      ${Object.entries(ZONES).map(([name, list]) => `<path class="zone zone-${name}" d="${shape(list)}"/>`).join("")}
+      ${Object.entries(ZONES)
+        .map(([name, list]) => `<path class="zone zone-${name}" d="${shape(list)}"/>`)
+        .join("")}
       <path class="zone zone-south" d="${curve(THAMES)} L209 300 L-102 300Z"/>
       <path class="river" d="${curve(THAMES)}"/>
     </svg>
@@ -80,7 +134,8 @@ export function enableMap() {
   function apply() {
     const { clientWidth: w, clientHeight: h } = map;
     // Let the map be pulled a little past its edges, but never lost.
-    const keep = (offset, size) => Math.min(size * 0.3, Math.max(size - size * view.scale - size * 0.3, offset));
+    const keep = (offset, size) =>
+      Math.min(size * 0.3, Math.max(size - size * view.scale - size * 0.3, offset));
     view.x = keep(view.x, w);
     view.y = keep(view.y, h);
     world.style.width = world.style.height = `${view.scale * 100}%`;
@@ -112,12 +167,16 @@ export function enableMap() {
     if (by) by === "reset" ? apply() : zoom(Number(by));
   });
   // Trackpad pinch and Ctrl + wheel zoom. A plain wheel still scrolls the page.
-  map.addEventListener("wheel", (event) => {
-    if (!event.ctrlKey) return;
-    event.preventDefault();
-    const box = map.getBoundingClientRect();
-    zoom(Math.exp(-event.deltaY / 200), event.clientX - box.left, event.clientY - box.top);
-  }, { passive: false });
+  map.addEventListener(
+    "wheel",
+    (event) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      const box = map.getBoundingClientRect();
+      zoom(Math.exp(-event.deltaY / 200), event.clientX - box.left, event.clientY - box.top);
+    },
+    { passive: false },
+  );
 
   let drag = null;
   let dragged = false;

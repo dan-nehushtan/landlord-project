@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { morningSummary } from "../src/ask.js";
-import { afterQuote, buildDashboard, canApprove, canFix, certificateState, emptyLossPence, londonDate, previousStep, renewedUntil } from "../src/rules.js";
+import {
+  afterQuote,
+  buildDashboard,
+  canApprove,
+  canFix,
+  certificateState,
+  emptyLossPence,
+  londonDate,
+  previousStep,
+  renewedUntil,
+} from "../src/rules.js";
 
 const TODAY = "2027-01-20";
 
@@ -11,12 +21,35 @@ function dashboard(...homes) {
   homes.forEach((home, index) => {
     const id = index + 1;
     data.properties.push({ id, address: `Home ${id}`, rent_pence: home.rent ?? 100_000 });
-    data.tenancies.push({ id, property_id: id, tenant_name: "T", start_date: "2026-01-01", end_date: home.endDate ?? null, handover_done_on: home.ready ? "2027-01-12" : null });
-    if (home.moveIn) data.tenancies.push({ id: 100 + id, property_id: id, tenant_name: "New", start_date: home.moveIn, end_date: null });
+    data.tenancies.push({
+      id,
+      property_id: id,
+      tenant_name: "T",
+      start_date: "2026-01-01",
+      end_date: home.endDate ?? null,
+      handover_done_on: home.ready ? "2027-01-12" : null,
+    });
+    if (home.moveIn)
+      data.tenancies.push({
+        id: 100 + id,
+        property_id: id,
+        tenant_name: "New",
+        start_date: home.moveIn,
+        end_date: null,
+      });
     for (const c of home.certificates ?? []) data.certificates.push({ property_id: id, type: "gas", ...c });
-    for (const c of home.charges ?? []) data.charges.push({ tenancy_id: id, amount_pence: 100_000, paid_date: null, ...c });
+    for (const c of home.charges ?? [])
+      data.charges.push({ tenancy_id: id, amount_pence: 100_000, paid_date: null, ...c });
     for (const i of home.issues ?? []) {
-      data.issues.push({ property_id: id, type: "repair", description: "Tap", status: "reported", quote_pence: null, reported_at: "2027-01-10T09:00:00Z", ...i });
+      data.issues.push({
+        property_id: id,
+        type: "repair",
+        description: "Tap",
+        status: "reported",
+        quote_pence: null,
+        reported_at: "2027-01-10T09:00:00Z",
+        ...i,
+      });
     }
   });
   return buildDashboard(data, TODAY);
@@ -33,7 +66,10 @@ test("rent is fine on the due day and red the day after", () => {
 });
 
 test("paid rent is not at stake", () => {
-  assert.equal(home(dashboard({ charges: [{ due_date: "2027-01-01", paid_date: "2027-01-02" }] })).pin, "green");
+  assert.equal(
+    home(dashboard({ charges: [{ due_date: "2027-01-01", paid_date: "2027-01-02" }] })).pin,
+    "green",
+  );
 });
 
 test("pins: urgent is red, everyday repair and empty are amber, fixed is green", () => {
@@ -54,7 +90,10 @@ test("money at stake adds unpaid rent, empty days and unfixed quotes", () => {
       rent: 36_500,
       endDate: "2027-01-10", // 10 days at £12 a day
       charges: [{ due_date: "2027-01-01", amount_pence: 5_000 }],
-      issues: [{ status: "quoted", quote_pence: 700 }, { status: "fixed", quote_pence: 9_900 }],
+      issues: [
+        { status: "quoted", quote_pence: 700 },
+        { status: "fixed", quote_pence: 9_900 },
+      ],
     }),
   );
   assert.deepEqual(p.stake, { rent: 5_000, empty: 12_000, repairs: 700 });
@@ -72,7 +111,11 @@ test("a dead alarm beats an older major repair, which beats any amount of money"
 
 test("urgent issues at the same level go oldest first, even if cheaper", () => {
   const d = dashboard(
-    { issues: [{ type: "no_power", reported_at: "2027-01-18T09:00:00Z", quote_pence: 90_000, status: "approved" }] },
+    {
+      issues: [
+        { type: "no_power", reported_at: "2027-01-18T09:00:00Z", quote_pence: 90_000, status: "approved" },
+      ],
+    },
     { issues: [{ type: "serious_leak", reported_at: "2027-01-15T09:00:00Z" }] },
   );
   assert.deepEqual(order(d), [2, 1]);
@@ -89,8 +132,15 @@ test("everything else goes by money at stake, and green homes are not listed", (
 });
 
 test("totals equal the sum of the properties", () => {
-  const d = dashboard({ endDate: "2027-01-10" }, { charges: [{ due_date: "2027-01-19" }] }, { issues: [{ type: "alarm" }] });
-  assert.equal(d.totals.atStake, d.properties.reduce((t, p) => t + p.atStake, 0));
+  const d = dashboard(
+    { endDate: "2027-01-10" },
+    { charges: [{ due_date: "2027-01-19" }] },
+    { issues: [{ type: "alarm" }] },
+  );
+  assert.equal(
+    d.totals.atStake,
+    d.properties.reduce((t, p) => t + p.atStake, 0),
+  );
   assert.equal(d.totals.urgent, 1);
 });
 
@@ -103,19 +153,33 @@ test("only everyday repairs over £250 wait for the owner", () => {
   const repair = { type: "repair", status: "reported" };
   assert.deepEqual(afterQuote(repair, 25_000), { status: "approved", approval_reason: "under_limit" });
   assert.deepEqual(afterQuote(repair, 25_001), { status: "quoted", approval_reason: null });
-  assert.deepEqual(afterQuote({ type: "no_heating" }, 90_000), { status: "approved", approval_reason: "urgent" });
+  assert.deepEqual(afterQuote({ type: "no_heating" }, 90_000), {
+    status: "approved",
+    approval_reason: "urgent",
+  });
 });
 
 test("work cannot be marked fixed before approval, unless urgent", () => {
   const can = (type, status) => canFix({ type, status });
-  assert.deepEqual(["reported", "quoted", "approved", "fixed"].map((s) => can("repair", s)), [false, false, true, false]);
-  assert.deepEqual(["reported", "approved", "fixed"].map((s) => can("no_power", s)), [true, true, false]);
+  assert.deepEqual(
+    ["reported", "quoted", "approved", "fixed"].map((s) => can("repair", s)),
+    [false, false, true, false],
+  );
+  assert.deepEqual(
+    ["reported", "approved", "fixed"].map((s) => can("no_power", s)),
+    [true, true, false],
+  );
   assert.equal(canApprove({ status: "reported" }), false);
 });
 
 test("certificates: last day is still valid, then expired; due soon is 30 days", () => {
   const state = (expires_on) => certificateState({ expires_on }, TODAY);
-  assert.deepEqual(["2027-01-19", "2027-01-20", "2027-02-19", "2027-02-20"].map(state), ["expired", "due", "due", "ok"]);
+  assert.deepEqual(["2027-01-19", "2027-01-20", "2027-02-19", "2027-02-20"].map(state), [
+    "expired",
+    "due",
+    "due",
+    "ok",
+  ]);
   assert.equal(renewedUntil("gas", TODAY), "2028-01-20");
 });
 
@@ -139,15 +203,24 @@ test("an empty home only jumps up once it is clean, repaired and has nobody line
 
 test("a home stays empty, and keeps losing rent, until the move-in day", () => {
   const before = home(dashboard({ rent: 36_500, endDate: "2027-01-10", moveIn: "2027-01-21" }));
-  assert.deepEqual([before.tenant, before.nextTenant, before.pin, before.atStake], [null, "New", "amber", 12_000]);
+  assert.deepEqual(
+    [before.tenant, before.nextTenant, before.pin, before.atStake],
+    [null, "New", "amber", 12_000],
+  );
   const onTheDay = home(dashboard({ rent: 36_500, endDate: "2027-01-10", moveIn: "2027-01-20" }));
   assert.deepEqual([onTheDay.tenant, onTheDay.pin, onTheDay.atStake], ["New", "green", 0]);
 });
 
 test("money in and out cover the last 30 days only", () => {
   const d = dashboard({
-    charges: [{ due_date: "2027-01-01", paid_date: "2027-01-02" }, { due_date: "2026-12-01", paid_date: "2026-12-01" }],
-    issues: [{ status: "fixed", quote_pence: 4_000, fixed_at: "2027-01-15T10:00:00Z" }, { status: "fixed", quote_pence: 9_000, fixed_at: "2026-11-15T10:00:00Z" }],
+    charges: [
+      { due_date: "2027-01-01", paid_date: "2027-01-02" },
+      { due_date: "2026-12-01", paid_date: "2026-12-01" },
+    ],
+    issues: [
+      { status: "fixed", quote_pence: 4_000, fixed_at: "2027-01-15T10:00:00Z" },
+      { status: "fixed", quote_pence: 9_000, fixed_at: "2026-11-15T10:00:00Z" },
+    ],
   });
   assert.deepEqual(d.cash, { in: 100_000, out: 4_000 });
 });
@@ -169,7 +242,10 @@ test("undo goes back exactly one step", () => {
   assert.equal(back({ status: "fixed" }).status, "reported");
   assert.equal(back({ status: "fixed", quote_pence: 9, approval_reason: "owner" }).status, "approved");
   const unapproved = back({ status: "approved", quote_pence: 30_000, approval_reason: "owner" });
-  assert.deepEqual([unapproved.status, unapproved.quote_pence, unapproved.approval_reason], ["quoted", 30_000, null]);
+  assert.deepEqual(
+    [unapproved.status, unapproved.quote_pence, unapproved.approval_reason],
+    ["quoted", 30_000, null],
+  );
   const unquoted = back({ status: "approved", quote_pence: 100, approval_reason: "under_limit" });
   assert.deepEqual([unquoted.status, unquoted.quote_pence], ["reported", null]);
 });
@@ -182,17 +258,22 @@ test("an expired certificate jumps the list, turns the pin red and blocks lettin
     { endDate: "2027-01-10", ready: true, certificates: [{ expires_on: "2027-01-18" }] },
   );
   assert.deepEqual(order(d), [4, 2, 1]);
-  assert.deepEqual([home(d, 2).pin, home(d, 2).reasons], ["red", ["Gas safety certificate expired 1 day ago"]]);
+  assert.deepEqual(
+    [home(d, 2).pin, home(d, 2).reasons],
+    ["red", ["Gas safety certificate expired 1 day ago"]],
+  );
   assert.equal(home(d, 3).pin, "green");
   assert.equal(home(d, 4).readyToLet, false);
 });
 
 test("the morning summary lists only what the rules found", () => {
-  const text = morningSummary(dashboard(
-    { charges: [{ due_date: "2027-01-11" }, { due_date: "2027-01-27" }] },
-    { charges: [{ due_date: "2027-01-28" }] },
-    { issues: [{ type: "no_power" }] },
-  ));
+  const text = morningSummary(
+    dashboard(
+      { charges: [{ due_date: "2027-01-11" }, { due_date: "2027-01-27" }] },
+      { charges: [{ due_date: "2027-01-28" }] },
+      { issues: [{ type: "no_power" }] },
+    ),
+  );
   assert.match(text, /2 of 3 homes need you, 1 urgently/);
   assert.match(text, /1\. Home 3: No power/);
   assert.match(text, /Overdue rent\nHome 1: £1,000, 9 days late/);

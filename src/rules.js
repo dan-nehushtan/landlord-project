@@ -23,7 +23,12 @@ export const levelOf = (issue) => issue.custom_level ?? ISSUE_TYPES[issue.type].
 export const labelOf = (issue) => issue.custom_label ?? ISSUE_TYPES[issue.type].label;
 export const isUrgent = (issue) => levelOf(issue) !== null;
 
-export const STANDARD_DOCUMENTS = ["Tenancy agreement", "Moving-in rules", "Smoke alarm rules", "Terms and conditions"];
+export const STANDARD_DOCUMENTS = [
+  "Tenancy agreement",
+  "Moving-in rules",
+  "Smoke alarm rules",
+  "Terms and conditions",
+];
 
 // Repairs above this need the owner's yes before work starts, unless urgent.
 export const APPROVAL_LIMIT_PENCE = 250_00;
@@ -49,10 +54,24 @@ export function previousStep(issue) {
     return { status, quote_pence, approval_reason, quoted_at, approved_at, fixed_at: null };
   }
   if (approval_reason === "owner") {
-    return { status: "quoted", quote_pence, approval_reason: null, quoted_at, approved_at: null, fixed_at: null };
+    return {
+      status: "quoted",
+      quote_pence,
+      approval_reason: null,
+      quoted_at,
+      approved_at: null,
+      fixed_at: null,
+    };
   }
   if (issue.status === "reported") return null;
-  return { status: "reported", quote_pence: null, approval_reason: null, quoted_at: null, approved_at: null, fixed_at: null };
+  return {
+    status: "reported",
+    quote_pence: null,
+    approval_reason: null,
+    quoted_at: null,
+    approved_at: null,
+    fixed_at: null,
+  };
 }
 
 export const CERTIFICATE_TYPES = {
@@ -93,11 +112,15 @@ const ago = (days) => (days === 0 ? "today" : `${plural(days, "day")} ago`);
 function assessProperty(property, { tenancies, charges, issues, certificates, documents }, today) {
   const current = tenancies.find((t) => !t.end_date && t.start_date <= today) ?? null;
   const next = tenancies.find((t) => !t.end_date && t.start_date > today) ?? null;
-  const last = tenancies.filter((t) => t.end_date).sort((a, b) => a.end_date.localeCompare(b.end_date)).at(-1);
+  const last = tenancies
+    .filter((t) => t.end_date)
+    .sort((a, b) => a.end_date.localeCompare(b.end_date))
+    .at(-1);
   const daysEmpty = !current && last ? Math.max(0, daysBetween(last.end_date, today)) : 0;
   const openTenancy = current ?? next;
   // A letting can be undone until its first rent has been paid.
-  const canUndoLet = Boolean(openTenancy && last) && !charges.some((c) => c.tenancy_id === openTenancy.id && c.paid_date);
+  const canUndoLet =
+    Boolean(openTenancy && last) && !charges.some((c) => c.tenancy_id === openTenancy.id && c.paid_date);
   const handoverDone = Boolean(last?.handover_done_on);
 
   // Rent is overdue from the day after it was due. Debts left by a tenant who
@@ -114,7 +137,10 @@ function assessProperty(property, { tenancies, charges, issues, certificates, do
     .filter((c) => certificateState(c, today) === "expired")
     .sort((a, b) => a.expires_on.localeCompare(b.expires_on));
   const readyToLet = !current && !next && handoverDone && open.length === 0 && expired.length === 0;
-  const level = Math.min(expired.length ? EXPIRED_LEVEL : readyToLet ? READY_TO_LET_LEVEL : MONEY_LEVEL, ...urgent.map((i) => levelOf(i)));
+  const level = Math.min(
+    expired.length ? EXPIRED_LEVEL : readyToLet ? READY_TO_LET_LEVEL : MONEY_LEVEL,
+    ...urgent.map((i) => levelOf(i)),
+  );
   // The oldest issue at the level that decides this property's place.
   const deciding = open.find((i) => (levelOf(i) ?? MONEY_LEVEL) === level);
 
@@ -131,7 +157,9 @@ function assessProperty(property, { tenancies, charges, issues, certificates, do
       : `Empty for ${plural(daysEmpty, "day")}, not ready to let yet`;
 
   const reasons = [
-    ...expired.map((c) => `${CERTIFICATE_TYPES[c.type].label} expired ${ago(daysBetween(c.expires_on, today))}`),
+    ...expired.map(
+      (c) => `${CERTIFICATE_TYPES[c.type].label} expired ${ago(daysBetween(c.expires_on, today))}`,
+    ),
     ...[...urgent]
       .sort((a, b) => levelOf(a) - levelOf(b))
       .map((i) => `${labelOf(i)}, reported ${ago(daysBetween(londonDate(i.reported_at), today))}`),
@@ -139,10 +167,18 @@ function assessProperty(property, { tenancies, charges, issues, certificates, do
     ...(current ? [] : [emptyReason]),
     ...open
       .filter((i) => !isUrgent(i))
-      .map((i) => `${i.custom_label ?? i.description}: ${{ reported: "needs a quote", quoted: "waiting for owner", approved: "approved, not fixed" }[i.status]}`),
+      .map(
+        (i) =>
+          `${i.custom_label ?? i.description}: ${{ reported: "needs a quote", quoted: "waiting for owner", approved: "approved, not fixed" }[i.status]}`,
+      ),
   ];
 
-  const pin = expired.length || urgent.length || overdue.length || readyToLet ? "red" : open.length || !current ? "amber" : "green";
+  const pin =
+    expired.length || urgent.length || overdue.length || readyToLet
+      ? "red"
+      : open.length || !current
+        ? "amber"
+        : "green";
 
   return {
     ...property,
@@ -159,7 +195,10 @@ function assessProperty(property, { tenancies, charges, issues, certificates, do
     reasons,
     stake,
     atStake: stake.rent + stake.empty + stake.repairs,
-    waitingSince: [deciding?.reported_at, level === EXPIRED_LEVEL ? expired[0]?.expires_on : null].filter(Boolean).sort()[0] ?? null,
+    waitingSince:
+      [deciding?.reported_at, level === EXPIRED_LEVEL ? expired[0]?.expires_on : null]
+        .filter(Boolean)
+        .sort()[0] ?? null,
     charges,
     issues,
     certificates,
@@ -177,7 +216,10 @@ function compare(a, b) {
   return a.level - b.level || tieBreakers[0] || tieBreakers[1] || a.id - b.id;
 }
 
-export function buildDashboard({ properties, tenancies, charges, issues, certificates = [], documents = [], stock = [] }, today) {
+export function buildDashboard(
+  { properties, tenancies, charges, issues, certificates = [], documents = [], stock = [] },
+  today,
+) {
   const propertyOfTenancy = new Map(tenancies.map((t) => [t.id, t.property_id]));
   const assessed = properties.map((p) =>
     assessProperty(
@@ -207,8 +249,16 @@ export function buildDashboard({ properties, tenancies, charges, issues, certifi
       urgent: assessed.filter((p) => p.level < READY_TO_LET_LEVEL).length,
     },
     cash: {
-      in: sum(charges.filter((c) => c.paid_date && daysBetween(c.paid_date, today) < CASH_DAYS).map((c) => c.amount_pence)),
-      out: sum(issues.filter((i) => i.fixed_at && daysBetween(londonDate(i.fixed_at), today) < CASH_DAYS).map((i) => i.quote_pence ?? 0)),
+      in: sum(
+        charges
+          .filter((c) => c.paid_date && daysBetween(c.paid_date, today) < CASH_DAYS)
+          .map((c) => c.amount_pence),
+      ),
+      out: sum(
+        issues
+          .filter((i) => i.fixed_at && daysBetween(londonDate(i.fixed_at), today) < CASH_DAYS)
+          .map((i) => i.quote_pence ?? 0),
+      ),
     },
     stock,
   };

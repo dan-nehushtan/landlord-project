@@ -1,0 +1,300 @@
+// One small function for each thing the manager can do. Each one checks the
+// starting point first, so steps cannot be skipped or repeated.
+
+import { ActionError, cleanCount, cleanText } from "./checks.js";
+import { findOr404, loadDashboard, now, today, writeOne } from "./database.js";
+import {
+  ISSUE_TYPES,
+  STANDARD_DOCUMENTS,
+  afterQuote,
+  canApprove,
+  canFix,
+  previousStep,
+  renewedUntil,
+} from "./rules.js";
+import { resetDemo } from "./seed.js";
+
+const ALREADY_MOVED = "This issue has already moved on. The page now shows the latest.";
+
+// ---- Issues: reported, quoted, approved, fixed ----
+
+async function reportIssue(db, propertyId, { type, description, customLabel, customLevel }) {
+  if (!Object.hasOwn(ISSUE_TYPES, type)) throw new ActionError(400, "Choose the type of issue.");
+  const text = cleanText(description, 200, "The description");
+  const isOther = type === "other";
+  const label = isOther ? cleanText(customLabel, 60, "The name of the issue") : null;
+  const level = isOther && ["1", "2"].includes(customLevel) ? Number(customLevel) : null;
+  await findOr404(db, "properties", propertyId);
+  await db
+    .prepare(
+      "INSERT INTO issues (property_id, type, description, reported_at, custom_label, custom_level) VALUES (?, ?, ?, ?, ?, ?)",
+    )
+    .bind(propertyId, type, text, now(), label, level)
+    .run();
+}
+
+async function quoteIssue(db, id, { quotePence }) {
+  if (!Number.isInteger(quotePence) || quotePence < 1 || quotePence > 10_000_000) {
+    throw new ActionError(400, "Enter a quote between £0.01 and £100,000.");
+  }
+  const issue = await findOr404(db, "issues", id);
+  if (issue.status !== "reported") throw new ActionError(409, ALREADY_MOVED);
+  const { status, approval_reason } = afterQuote(issue, quotePence);
+  await writeOne(
+    db
+      .prepare(
+        "UPDATE issues SET quote_pence = ?, status = ?, approval_reason = ?, quoted_at = ?, approved_at = ? WHERE id = ? AND status = 'reported'",
+      )
+      .bind(quotePence, status, approval_reason, now(), approval_reason && now(), id),
+    ALREADY_MOVED,
+  );
+}
+
+async function approveIssue(db, id) {
+  const issue = await findOr404(db, "issues", id);
+  if (!canApprove(issue)) throw new ActionError(409, ALREADY_MOVED);
+  await writeOne(
+    db
+      .prepare(
+        "UPDATE issues SET status = 'approved', approval_reason = 'owner', approved_at = ? WHERE id = ? AND status = 'quoted'",
+      )
+      .bind(now(), id),
+    ALREADY_MOVED,
+  );
+}
+
+async function fixIssue(db, id) {
+  const issue = await findOr404(db, "issues", id);
+  if (issue.status === "fixed") throw new ActionError(409, ALREADY_MOVED);
+  if (!canFix(issue))
+    throw new ActionError(409, "This repair needs a quote and approval before it can be marked fixed.");
+  await writeOne(
+    db
+      .prepare("UPDATE issues SET status = 'fixed', fixed_at = ? WHERE id = ? AND status = ?")
+      .bind(now(), id, issue.status),
+    ALREADY_MOVED,
+  );
+}
+
+async function undoIssueStep(db, id) {
+  const issue = await findOr404(db, "issues", id);
+  const back = previousStep(issue);
+  await writeOne(
+    back
+      ? db
+          .prepare(
+            "UPDATE issues SET status = ?, quote_pence = ?, approval_reason = ?, quoted_at = ?, approved_at = ?, fixed_at = ? WHERE id = ? AND status = ?",
+          )
+          .bind(
+            back.status,
+            back.quote_pence,
+            back.approval_reason,
+            back.quoted_at,
+            back.approved_at,
+            back.fixed_at,
+            id,
+            issue.status,
+          )
+      : db.prepare("DELETE FROM issues WHERE id = ? AND status = 'reported'").bind(id),
+    ALREADY_MOVED,
+  );
+}
+
+// ---- Rent ----
+
+async function payRent(db, id) {
+  await findOr404(db, "rent_charges", id);
+  await writeOne(
+    db.prepare("UPDATE rent_charges SET paid_date = ? WHERE id = ? AND paid_date IS NULL").bind(today(), id),
+    "This rent is already marked as paid.",
+  );
+}
+
+async function unpayRent(db, id) {
+  await findOr404(db, "rent_charges", id);
+  await writeOne(
+    db.prepare("UPDATE rent_charges SET paid_date = NULL WHERE id = ? AND paid_date IS NOT NULL").bind(id),
+    "This rent is already marked as unpaid.",
+  );
+}
+
+// ---- Empty homes: clean and hand over, then let ----
+
+async function finishHandover(db, propertyId) {
+  await writeOne(
+    db
+      .prepare(
+        "UPDATE tenancies SET handover_done_on = ? WHERE property_id = ? AND end_date IS NOT NULL AND handover_done_on IS NULL",
+      )
+      .bind(today(), propertyId),
+    "Cleaning and handover are already done for this home.",
+  );
+}
+
+async function undoHandover(db, propertyId) {
+  await writeOne(
+    db
+      .prepare(
+        "UPDATE tenancies SET handover_done_on = NULL WHERE property_id = ? AND handover_done_on IS NOT NULL",
+      )
+      .bind(propertyId),
+    "Cleaning and handover are already marked as not done.",
+  );
+}
+
+async function letHome(db, propertyId, { tenantName, moveIn }) {
+  const name = cleanText(tenantName, 80, "The tenant's name");
+  const isDate =
+    typeof moveIn === "string" && /^\d{4}-\d{2}-\d{2}$/.test(moveIn) && !Number.isNaN(Date.parse(moveIn));
+  if (!isDate || moveIn < today()) throw new ActionError(400, "Choose a move-in date from today onwards.");
+  const { rent_pence } = await findOr404(db, "properties", propertyId);
+  // The one_current_tenancy index stops a home being let twice.
+  const { last_row_id } = await writeOne(
+    db
+      .prepare(
+        "INSERT INTO tenancies (property_id, tenant_name, start_date) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
+      )
+      .bind(propertyId, name, moveIn),
+    "This home already has a tenant.",
+  );
+  // The first month's rent is due on the day they move in, and there are papers to sign.
+  await db.batch([
+    db
+      .prepare("INSERT INTO rent_charges (tenancy_id, due_date, amount_pence) VALUES (?, ?, ?)")
+      .bind(last_row_id, moveIn, rent_pence),
+    ...STANDARD_DOCUMENTS.map((title) =>
+      db.prepare("INSERT INTO documents (tenancy_id, name) VALUES (?, ?)").bind(last_row_id, title),
+    ),
+  ]);
+}
+
+async function undoLet(db, propertyId) {
+  const home = (await loadDashboard(db)).properties.find((p) => p.id === propertyId);
+  if (!home?.canUndoLet)
+    throw new ActionError(409, "This letting cannot be undone, because rent has already been paid.");
+  const tenancy = "(SELECT id FROM tenancies WHERE property_id = ?1 AND end_date IS NULL)";
+  await db.batch([
+    db.prepare(`DELETE FROM documents WHERE tenancy_id = ${tenancy}`).bind(propertyId),
+    db.prepare(`DELETE FROM rent_charges WHERE tenancy_id = ${tenancy}`).bind(propertyId),
+    db.prepare("DELETE FROM tenancies WHERE property_id = ?1 AND end_date IS NULL").bind(propertyId),
+  ]);
+}
+
+// ---- Certificates ----
+
+async function renewCertificate(db, id) {
+  const { type } = await findOr404(db, "certificates", id);
+  await db
+    .prepare("UPDATE certificates SET previous_expires_on = expires_on, expires_on = ? WHERE id = ?")
+    .bind(renewedUntil(type, today()), id)
+    .run();
+}
+
+async function undoRenewal(db, id) {
+  await writeOne(
+    db
+      .prepare(
+        "UPDATE certificates SET expires_on = previous_expires_on, previous_expires_on = NULL WHERE id = ? AND previous_expires_on IS NOT NULL",
+      )
+      .bind(id),
+    "There is no renewal to undo.",
+  );
+}
+
+// ---- Documents to sign ----
+
+async function addDocument(db, propertyId, { name }) {
+  const title = cleanText(name, 80, "The document's name");
+  await writeOne(
+    db
+      .prepare(
+        "INSERT INTO documents (tenancy_id, name) SELECT id, ? FROM tenancies WHERE property_id = ? AND end_date IS NULL",
+      )
+      .bind(title, propertyId),
+    "This home has no tenant to sign documents yet.",
+  );
+}
+
+async function signDocument(db, id) {
+  await findOr404(db, "documents", id);
+  await writeOne(
+    db.prepare("UPDATE documents SET signed_on = ? WHERE id = ? AND signed_on IS NULL").bind(today(), id),
+    "This document is already signed.",
+  );
+}
+
+async function unsignDocument(db, id) {
+  await findOr404(db, "documents", id);
+  await writeOne(
+    db.prepare("UPDATE documents SET signed_on = NULL WHERE id = ? AND signed_on IS NOT NULL").bind(id),
+    "This document is already marked as unsigned.",
+  );
+}
+
+async function removeDocument(db, id) {
+  await writeOne(
+    db.prepare("DELETE FROM documents WHERE id = ? AND signed_on IS NULL").bind(id),
+    "Only an unsigned document can be removed.",
+  );
+}
+
+// ---- Spare parts ----
+
+async function createStock(db, _, { name, quantity, minimum }) {
+  const values = [
+    cleanText(name, 60, "The part's name"),
+    cleanCount(quantity, "The number in storage"),
+    cleanCount(minimum, "The number to keep"),
+  ];
+  await db
+    .prepare("INSERT INTO stock (name, quantity, minimum) VALUES (?, ?, ?)")
+    .bind(...values)
+    .run();
+}
+
+async function useStock(db, id) {
+  await findOr404(db, "stock", id);
+  await writeOne(
+    db.prepare("UPDATE stock SET quantity = quantity - 1 WHERE id = ? AND quantity > 0").bind(id),
+    "There are none left in storage.",
+  );
+}
+
+async function addStock(db, id) {
+  await findOr404(db, "stock", id);
+  await db.prepare("UPDATE stock SET quantity = quantity + 1 WHERE id = ?").bind(id).run();
+}
+
+async function removeStock(db, id) {
+  await writeOne(
+    db.prepare("DELETE FROM stock WHERE id = ?").bind(id),
+    "That part has already been removed.",
+  );
+}
+
+// ---- Which address runs which action ----
+
+export const ACTIONS = [
+  [/^\/api\/properties\/(\d+)\/issues$/, reportIssue],
+  [/^\/api\/properties\/(\d+)\/let$/, letHome],
+  [/^\/api\/properties\/(\d+)\/handover$/, finishHandover],
+  [/^\/api\/stock\/(\d+)\/use$/, useStock],
+  [/^\/api\/stock\/(\d+)\/add$/, addStock],
+  [/^\/api\/issues\/(\d+)\/quote$/, quoteIssue],
+  [/^\/api\/issues\/(\d+)\/approve$/, approveIssue],
+  [/^\/api\/issues\/(\d+)\/fix$/, fixIssue],
+  [/^\/api\/charges\/(\d+)\/paid$/, payRent],
+  [/^\/api\/certificates\/(\d+)\/renew$/, renewCertificate],
+  [/^\/api\/issues\/(\d+)\/undo$/, undoIssueStep],
+  [/^\/api\/charges\/(\d+)\/undo$/, unpayRent],
+  [/^\/api\/certificates\/(\d+)\/undo$/, undoRenewal],
+  [/^\/api\/properties\/(\d+)\/let\/undo$/, undoLet],
+  [/^\/api\/properties\/(\d+)\/handover\/undo$/, undoHandover],
+  [/^\/api\/properties\/(\d+)\/documents$/, addDocument],
+  [/^\/api\/documents\/(\d+)\/sign$/, signDocument],
+  [/^\/api\/documents\/(\d+)\/undo$/, unsignDocument],
+  [/^\/api\/documents\/(\d+)\/remove$/, removeDocument],
+  [/^\/api\/stock$/, createStock],
+  [/^\/api\/stock\/(\d+)\/remove$/, removeStock],
+  [/^\/api\/reset$/, (db) => resetDemo(db)],
+];
