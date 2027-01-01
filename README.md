@@ -116,6 +116,7 @@ To deploy your own copy, run `npx cf d1 create --name houselet`. Put the new dat
 
 - Anyone with the link can change the demo data, because there are no logins.
 - Homes cannot be added, edited or removed, and a tenant moving out cannot be recorded. The 20 sample homes are fixed.
+- The manager marks a repair as fixed. The tenant is not yet asked to confirm it.
 - There are no email or text reminders, so the manager has to open the app.
 - Monthly rent charges are not created automatically. The sample data includes the next one for each tenant.
 - Documents record what has been signed. The files themselves are not stored.
@@ -125,9 +126,10 @@ To deploy your own copy, run `npx cf d1 create --name houselet`. Put the new dat
 
 ## What I'd build next
 
-1. Logins, with a separate space for each company
-2. Automatic monthly rent charges, and bank feeds to mark rent as paid
-3. File storage and e-signing for contracts and certificates
-4. Tenants reporting issues themselves, and owners approving quotes by email
-5. Tenants giving notice, so a home can be advertised before it is empty
-6. Full accounting, beyond rent in and repairs out
+1. A tenant confirmation step: a repair closes only when the tenant agrees it is fixed, and they can report anything still wrong
+2. Logins, with a separate space for each company
+3. Automatic monthly rent charges, and bank feeds to mark rent as paid
+4. File storage and e-signing for contracts and certificates
+5. Tenants reporting issues themselves, and owners approving quotes by email
+6. Tenants giving notice, so a home can be advertised before it is empty
+7. Full accounting, beyond rent in and repairs out

@@ -89,7 +89,7 @@ async function send(path, body, done, undo) {
     toast(done, false, undo);
   } catch (error) {
     toast(error.status ? error.message : "Could not reach HouseLet. Nothing was saved.", true);
-    if (error.status === 409) await load(); // someone else changed it first
+    if (error.status === 409 || error.status === 404) await load(); // someone else changed or removed it
   }
 }
 
