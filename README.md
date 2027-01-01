@@ -63,6 +63,8 @@ HouseLet is one Cloudflare Worker, one D1 database and plain JavaScript, with no
 
 ![How the files fit together: the browser calls worker.js, which uses actions.js or ask.js, then database.js and rules.js](docs/files.svg)
 
+To stay readable, the diagram shows the main path only. `checks.js` is left out, and `actions.js` also asks `rules.js` whether a step is allowed.
+
 | File in `src` | Its one job |
 |---|---|
 | `worker.js` | The front door: finds the right action and replies with the recalculated dashboard |

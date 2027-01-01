@@ -59,12 +59,16 @@ export function morningSummary(dashboard) {
 function factsFor(dashboard) {
   const { today, properties, totals, cash, stock } = dashboard;
   const { overdue, soon } = rentLists(dashboard);
-  const renewals = properties
-    .flatMap((p) => p.certificates.map((c) => ({ p, c, state: certificateState(c, today) })))
-    .filter(({ state }) => state !== "ok")
-    .map(
-      ({ p, c, state }) =>
-        `${p.address}: ${CERTIFICATE_TYPES[c.type].label}, ${state === "expired" ? "expired" : "due"} ${date(c.expires_on)}`,
+  // Say how each certificate stands in words, so the model never compares dates.
+  const standing = (c) => {
+    const left = daysBetween(today, c.expires_on);
+    return left < 0 ? `EXPIRED ${days(-left)} ago` : `still valid, ${days(left)} left`;
+  };
+  const certificates = (state) =>
+    properties.flatMap((p) =>
+      p.certificates
+        .filter((c) => certificateState(c, today) === state)
+        .map((c) => `${p.address}: ${CERTIFICATE_TYPES[c.type].label}, ${standing(c)}`),
     );
   const homes = properties.map((p) => {
     const issue = (i) =>
@@ -84,7 +88,7 @@ function factsFor(dashboard) {
       `Monthly rent ${pounds(p.rent_pence)}. Unpaid: ${list(unpaid.map(rent))}`,
       `Open issues: ${list(p.issues.filter((i) => i.status !== "fixed").map(issue))}`,
       `Fixed issues: ${list(p.issues.filter((i) => i.status === "fixed").map(issue))}`,
-      `Certificates: ${list(p.certificates.map((c) => `${CERTIFICATE_TYPES[c.type].label} until ${date(c.expires_on)}${certificateState(c, today) === "ok" ? "" : ` (${certificateState(c, today)})`}`))}`,
+      `Certificates: ${list(p.certificates.map((c) => `${CERTIFICATE_TYPES[c.type].label} ${standing(c)}`))}`,
       `Unsigned documents: ${list(p.documents.filter((d) => !d.signed_on).map((d) => d.name))}`,
     ].join("\n");
   });
@@ -94,7 +98,8 @@ function factsFor(dashboard) {
     `Last 30 days: money in ${pounds(cash.in)}, money out on repairs ${pounds(cash.out)}.`,
     `Overdue rent: ${list(overdue)}`,
     `Rent due in the next 7 days: ${list(soon)}`,
-    `Certificates expired or due for renewal: ${list(renewals)}`,
+    `Expired certificates: ${list(certificates("expired"))}`,
+    `Certificates still valid but due for renewal within 30 days: ${list(certificates("due"))}`,
     `Documents not signed: ${list(properties.flatMap((p) => p.documents.filter((d) => !d.signed_on).map((d) => `${p.address}: ${d.name}`)))}`,
     `Parts in storage: ${list(stock.map((s) => `${s.name} ${s.quantity}${s.quantity < s.minimum ? " (low)" : ""}`))}`,
     ...homes,
