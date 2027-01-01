@@ -1,0 +1,575 @@
+
+∷ Conversation compacted (ctrl+o to see history)
+
+
+● 17 minutes left (19:46). The new README is on GitHub and the tidied code is
+  live. All 21 rule tests and the live workflow test pass, and the demo data is
+  reset.
+
+  - README: https://github.com/dan-nehushtan/landlord-project
+  - App: https://houselet.nehushtan.workers.dev
+
+  What changed
+
+  - README: it now has the logo, a large home page image, and property and phone
+    screenshots. It also covers the why, the features, the Cloudflare link and
+    a note that this was built in under an hour.
+  - Diagrams: there are three, made with Archify:
+    a. How a home gets its rank
+    b. How the files in src fit together
+    c. What happens when you press a button
+  - Code: you were right about src. worker.js was doing too many jobs, so I
+    split it into smaller files with one job each, grouped the actions under
+    headings and fixed the formatting.
+
+  Worth knowing
+
+  - I fixed an assistant mistake. It told me a certificate had expired when it
+    still had 9 days left. Dates are now worked out before the AI sees them, and
+    eight follow-up answers on the live site were all correct. It can still get
+    things wrong, and the app says so.
+  - The logo is new. The site only had a text name and a small house tab icon,
+    so I combined the two for the README.
+  - Check the "Why" section. I wrote it from your brief, so make sure it sounds
+    like you.
+
+  To finish
+
+  1. Read through the README on GitHub and click around the app once more.
+  2. Press Reset demo when you're done.
+  3. Run /export and send the unedited log with the two links above.
+
+  I suggest no more changes now unless you find a bug. If you do, tell me before
+  about 19:55 so there's time to fix and check it.
+
+> /compact
+  ⎿  Compacted
+  ⎿  Skills restored (archify, hallmark, cloudflare:cf-cli)
+
+> now just on the website, just a couple of kind of visual issues that have
+  arisen. When I click on a property, it jumps back to the Today tab. It would
+  be good to stay in properties and go to kind of a sub-branch of properties.
+  So when I just click on the first one, 52 Bellwether Road, rather than
+  jumping to the previous tab, it gets quite confusing with the map. It would
+  be good just to have all of 52 Bellwether Road details in front of me.
+
+● Bash(date +%T; cat client/main.js; grep -n "property" client/views.js
+      index.html client/map.js; grep -n "home-layout\|panel\|layout"
+      client/style.css; cat package.js…)
+  ⎿  (No output)
+
+  Read 1 file (ctrl+o to expand)
+
+● It's 19:48, so about 15 minutes are left. This is a navigation fix, so it
+  fits. I'll check the styles, then give each home its own page under
+  Properties.
+
+● Bash(cat client/style.css; grep -n "property/\|hash\|Properties" README.md
+      test/workflow.mjs src/ask.js index.html; (cf dev --help | head -40))
+  ⎿  (No output)
+
+● Bash(cat > "C:/Users/dnehu/AppData/Local/Temp/claude/s/209380922923/scratchpad
+      /edit.mjs" <<'EOF'
+      import { readFileSync, writeFileSync } from "node:fs";…)
+  ⎿  Updated client\views.js +21 -8
+      26  };
+      27 
+      28  const chip = (colour, text) => `<span class="chip is-${colour}"
+          >${text}</span>`;
+      29 -const homeLink = (p) => `<a href="#/property/${p.id}">${esc(p.a
+         -ddress)}</a><small>${esc(p.area)}</small>`;                    
+      29 +// Tables open the home's own page. The map and the Today list 
+         +open it beside the map.                                        
+      30 +const homeLink = (p) =>                                        
+      31 +  `<a href="#/properties/${p.id}">${esc(p.address)}</a><small>$
+         +{esc(p.area)}</small>`;                                        
+      32  // Every button that changes something is a form. main.js sends
+           it to the server.
+      33  const action = (path, label, done, { main = false, quiet = fals
+          e, undo = "", ask = "" } = {}) =>
+      34    `<form data-action="${path}" data-done="${done}" ${undo && `d
+          ata-undo="${undo}"`} ${ask && `data-confirm="${ask}"`}>
+     ...
+      223    return late > 0 ? chip("red", `${days(late)} late`) : "Not d
+           ue yet";
+      224  }
+      225 
+      224 -function propertyView(p, today, stock) {                      
+      226 +function propertyView(p, { today, stock }, back) {            
+      227    const open = p.issues.filter((i) => i.status !== "fixed");
+      228    const past = p.issues.filter((i) => i.status === "fixed");
+      229    return `
+      228 -    <a class="back" href="#/">Back to the list</a>            
+      230 +    ${back}                                                   
+      231      <h1>${esc(p.address)}</h1>
+      232      <p class="quiet">${esc(p.area)}</p>
+      233      <p class="status">${chip(p.pin, PIN_LABEL[p.pin])}${p.atSt
+           ake ? `<strong>${pounds(p.atStake)} at stake</strong>` : ""}</
+           p>
+     ...
+      239      ${p.tenant ? "" : emptyHomeView(p, today)}
+      240      ${p.canUndoLet ? action(`/api/properties/${p.id}/let/undo`
+           , "Undo letting", "Letting undone", { quiet: true, ask: "Undo 
+           this letting? The new tenant, their first rent and their docum
+           ents will be removed." }) : ""}
+      241 
+      242 +    <div class="columns"><div>                                
+      243      <h2>Rent</h2>
+      244      <ul class="lines">${p.charges
+      245        .map(
+     ...
+      252      ${open.length ? `<ul class="issues">${open.map((i) => issu
+           eView(i, stock)).join("")}</ul>` : `<p class="quiet">No open i
+           ssues.</p>`}
+      253      <details class="report"><summary class="btn">Report an iss
+           ue</summary>
+      254        ${issueForm(p.id)}</details>
+      252 -                                                              
+      255 +    </div><div>                                               
+      256      <h2>Compliance</h2>
+      257      <ul class="lines">${p.certificates
+      258        .map(
+     ...
+      270      ${p.tenant || p.nextTenant ? `<details class="report"><sum
+           mary class="btn">Add a document</summary>${documentForm(p.id)}
+           </details>` : ""}
+      271 
+     … +36 lines (ctrl+o to expand)
+  ⎿  Updated client\main.js +10 -8
+      20  let dashboard = null;
+      21 
+      22  // The address after # says what is open, so refresh, back and 
+          shared links work.
+      23 +// #/properties/3 is a home's own page; #/property/3 is the sam
+         +e home beside the map.                                         
+      24 +function readAddress() {                                       
+      25 +  const [name, id] = location.hash.replace(/^#\/?/, "").split("
+         +/");                                                           
+      26 +  const showsHome = name === "property" || name === "properties
+         +";                                                             
+      27 +  return { name, homeId: showsHome && id ? Number(id) : undefin
+         +ed };                                                          
+      28 +}                                                              
+      29 +                                                               
+      30  function render() {
+      31    if (!dashboard) return;
+      25 -  const [name, id] = location.hash.replace(/^#\/?/, "").split("
+         -/");                                                           
+      32 +  const { name, homeId } = readAddress();                      
+      33    const view = VIEWS[name];
+      27 -  screen.innerHTML = view                                      
+      28 -    ? view(dashboard)                                          
+      29 -    : todayView(dashboard, name === "property" ? Number(id) : u
+         -ndefined);                                                     
+      34 +  screen.innerHTML = (view ?? todayView)(dashboard, homeId);   
+      35    enableMap();
+      36    for (const tab of document.querySelectorAll("#tabs a")) {
+      37      const current = tab.hash === (view ? `#/${name}` : "#/");
+     ...
+      122  }
+      123 
+      124  // ---- The assistant ----
+      120 -const openHome = () => {                                      
+      121 -  const [name, id] = location.hash.replace(/^#\/?/, "").split(
+          -"/");                                                         
+      122 -  return name === "property" ? dashboard?.properties.find((p) 
+          -=> p.id === Number(id)) : undefined;                          
+      123 -};                                                            
+      125 +const openHome = () => dashboard?.properties.find((p) => p.id 
+          +=== readAddress().homeId);                                    
+      126 
+      127  $("#open-ask").addEventListener("click", () => {
+      128    const ideas = [
+  ⎿  Updated client\style.css +6 -1
+      111 
+      112  /* One property */
+      113  .back { display: inline-flex; align-items: center; min-height:
+            44px; }
+      114 -.side h2 { margin-top: var(--space-lg); padding-top: var(--spa
+          -ce-md); border-top: 1px solid var(--color-ink); }             
+      114 +.side h2, .home h2 { margin-top: var(--space-lg); padding-top:
+          + var(--space-md); border-top: 1px solid var(--color-ink); }   
+      115  .status { display: flex; align-items: center; gap: var(--space
+           -sm); margin: var(--space-sm) 0; }
+      116 +.home { padding-top: var(--space-sm); }                       
+      117 +.home .facts { justify-content: start; gap: var(--space-sm) va
+          +r(--space-2xl); }                                             
+      118 +.home .columns { display: grid; grid-template-columns: repeat(
+          +2, minmax(0, 1fr)); gap: 0 var(--space-2xl); align-items: star
+          +t; }                                                          
+      119  .facts { display: grid; grid-template-columns: repeat(3, auto)
+           ; gap: var(--space-sm); margin-bottom: var(--space-md); }
+      120  .facts dt { color: var(--color-muted); font-size: var(--text-s
+           m); }
+      121  .facts dd { font-weight: 500; }
+     ...
+      155    .map { height: 400px; flex: none; }
+      156    .coming { order: 3; }
+      157    .has-open .map, .has-open .coming { display: none; }
+      158 +  .home .columns { grid-template-columns: minmax(0, 1fr); }   
+      159 +  .home .facts { gap: var(--space-sm); }                      
+      160  }
+      161  @media (max-width: 45rem) {
+      162    main { padding-inline: var(--space-md); }
+  ⎿  Updated README.md +1 -1
+      25  | Tab | What you can do |
+      26  |---|---|
+      27  | **Today** | See the ranked list, a map you can drag and zoom,
+           money in and out, rent due soon and move-ins |
+      28 -| **Properties** | Open any home to see its tenant, rent, repai
+         -rs, certificates, documents and past issues |                  
+      28 +| **Properties** | Open any home on its own page to see its ten
+         +ant, rent, repairs, certificates, documents and past issues |  
+      29  | **Maintenance** | Report an issue, including ones you name yo
+          urself, and move it from reported to quoted, approved and fixed
+           |
+      30  | **Rent** | See what is overdue and mark it as paid |
+      31  | **Compliance** | Track certificates and which documents each
+          tenant still has to sign |
+
+● Bash(npm run dev -- --port 5199 --strictPort)
+  ⎿  Running in the background (↓ to manage)
+
+● The edits are in, but my filter hid the test results. I'll re-run the tests
+  and try the new page in a browser.
+
+● Bash(npm test 2>&1 | tail -9; until curl -sf localhost:5199/api/dashboard -o
+      /dev/null; do sleep 0.5; done; git diff client/; date +%T)
+  ⎿  (No output)
+
+  Called plugin:playwright:playwright (ctrl+o to expand)
+
+● It behaves as you asked. Next I'll check how it looks.
+
+  Read 3 files (ctrl+o to expand)
+
+● The layout is clear on both laptop and phone sizes. Now I'll deploy it and
+  push to GitHub.
+
+● Bash(npm run deploy > "C:/Users/dnehu/AppData/Local/Temp/claude/s/209380922923
+      /scratchpad/deploy.log" 2>&1 & D=$!
+      git add client README.md && git commit -qm "Open ho…)
+  ⎿  (No output)
+  ⎿  (timeout 3m)
+
+● Stop Task
+  ⎿  npm run dev -- --port 5199 --strictPort · stopped
+
+● Bash(git log --oneline -2; git rev-parse HEAD; git ls-remote origin main; git
+      status --short; date +%T)
+  ⎿  (No output)
+
+  Called plugin:playwright:playwright (ctrl+o to expand)
+
+● 13 minutes left (19:50). Fixed and live: clicking a home in Properties now
+  opens its own page, and you stay in the Properties tab.
+
+  What to click
+  1. Open Properties (https://houselet.nehushtan.workers.dev/#/properties) and
+     refresh once to get the new version.
+  2. Click 52 Bellwether Road. You'll see the whole home with no map: tenant,
+     rent, maintenance, compliance, documents and past issues. It's two columns
+     on a laptop and one on a phone.
+  3. Click Back to all properties to return to the list.
+
+  What else changed
+  - Other tabs: homes in Maintenance, Rent and Compliance jumped to the map too,
+    so they now open the same page. Your browser's back button returns you to
+    the tab you came from.
+  - Today tab: I left this as it was. Clicking a pin or a home there still opens
+    the details beside the map, because the map is what you're using at that
+    point.
+
+  I clicked through all of this on the live site, including at phone size, and
+  it worked with no page errors. The 21 rule tests pass and the change is on
+  GitHub. I didn't re-run the full workflow test because nothing on the server
+  changed and it would have reset your demo data.
+
+  You mentioned a couple of visual issues but described one. If there's another,
+  send it by about 19:55 so there's time to fix and check it. Otherwise, press
+  Reset demo, run /export, and submit the unedited log with your two links.
+
+> I have done my final checks
+  You also do final checks of the site before finishing. Noting down what could
+  not be completed.
+  Also in the README the text is appropriate but should keep what the product
+  does in it. So that can be read only. Also if any obvious bugs exist
+  Looking at criteria specifically
+  Product judgment - Is the chosen workflow useful? Did you make good scope
+  decisions for 1
+  hour? Is the product coherent?
+  Engineering judgment - Is the code simple and maintainable? Is the data model
+  sensible? Are
+  edge cases handled reasonably? Is the app deployable and easy to understand?
+  AI-native workflow - Did you use the coding agent thoughtfully? Did you
+  provide good
+  context? Did you review, test, and steer the agent? Did you avoid blindly
+  accepting bad output?
+  Execution - Does the app work live? Is the core flow complete? Are there
+  obvious bugs? Did
+  you finish within the stated time?
+
+● Bash(date +%T; git status -sb; cat README.md; ls -a; cat .gitignore)
+  ⎿  (No output)
+● Bash(npm test 2>&1 | grep -E "(pass|fail) [0-9]"; node test/workflow.mjs
+      https://houselet.nehushtan.workers.dev 2>&1 | tail -30; echo "exit
+      ${PIPESTATUS[0]}")
+  ⎿  (No output)
+
+● Bash(echo "secret scan (file names only):"; git grep -lIiE
+      "(api[_-]?token|secret|password|bearer|BEGIN [A-Z ]*PRIVATE
+      KEY|gh[pousr]_[A-Za-z0-9]{20}|sk-[A-Za-z0-9]{2…)
+  ⎿  (No output)
+
+● Live workflow and rule tests pass, and bad input gets clear refusals. My
+  personal-data search flagged the three diagrams, so I'm checking that while I
+  walk the README tour in a browser. · summary
+
+● Bash(date +%T; grep -oiE ".{25}(gmail|brain).{25}" docs/*.svg | sort | uniq -c
+      | head; grep -nE '"(POST |/api)|^  \[?"|/api/' src/actions.js | head -50;
+      git check-ig…)
+  ⎿  (No output)
+
+  Called plugin:playwright:playwright (ctrl+o to expand)
+
+● The diagram match was only a font name, so nothing private is in the repo. The
+  browser tour stopped on a reset confirmation that my test tool intercepted;
+  I'll answer it, rerun the tour, and update the README. · summary
+
+● Bash(cat > "C:/Users/dnehu/AppData/Local/Temp/claude/s/209380922923/scratchpad
+      /readme.mjs" <<'EOF'
+      import { readFileSync, writeFileSync } from "node:fs";…)
+  ⎿  Updated README.md +13
+      10 
+      11  > **About this demo.** HouseLet was built and deployed in under
+           an hour for a take-home assessment, using Claude Code. Every h
+          ome and tenant is invented. There are no logins, so everyone sh
+          ares the same data: change anything you like, then press **Rese
+          t demo**. [Known limits](#known-limits) lists what a one-hour b
+          uild leaves out.
+      12 
+      13 +## What it does                                                
+      14 +                                                               
+      15 +HouseLet takes the manager from "what is wrong?" to "it is sort
+         +ed" in one place:                                              
+      16 +                                                               
+      17 +1. **Shows what needs attention.** The home page ranks every ho
+         +me that needs something and gives the reason, such as "Gas safe
+         +ty certificate expired". The same numbers appear on a map: red 
+         +means act now, amber means it needs attention and green means n
+         +othing to do.                                                  
+      18 +2. **Shows what it is costing.** Each home shows the overdue re
+         +nt, the rent lost while it is empty and the repairs still to pa
+         +y for. The totals run along the top.                           
+      19 +3. **Opens the whole home.** One page holds the tenant, rent, r
+         +epairs, safety certificates, documents and past issues.        
+      20 +4. **Moves the job along.** The manager reports a repair, adds 
+         +a quote, records the owner's approval and marks it fixed. Rent 
+         +can be marked as paid, an empty home as let and a certificate a
+         +s renewed.                                                     
+      21 +5. **Updates the list straight away.** Once a job is done, the 
+         +home moves down the list or turns green, and the totals change.
+      22 +                                                               
+      23  ## Why
+      24 
+      25  Rent sits in a spreadsheet, repairs in a phone and certificates
+           in a drawer. With 20 homes, nobody can see what needs doing fi
+          rst, so small problems get missed until they are expensive.
+     ...
+      115  ## Known limits
+      116 
+      117  - Anyone with the link can change the demo data, because there
+            are no logins.
+      118 +- Homes cannot be added, edited or removed, and a tenant movin
+          +g out cannot be recorded. The 20 sample homes are fixed.      
+      119 +- There are no email or text reminders, so the manager has to 
+          +open the app.                                                 
+      120  - Monthly rent charges are not created automatically. The samp
+           le data includes the next one for each tenant.
+      121  - Documents record what has been signed. The files themselves
+           are not stored.
+      122 +- The phone layout was checked at phone size in a browser, not
+          + on a real phone.                                             
+      123  - AI answers can be wrong, and the app says so.
+      124  - The privacy policy and terms describe this demo. A real serv
+           ice would need them checked by a solicitor.
+      125 
+
+● The limits now match the code, and the README's claim that every action can be
+  undone is wrong, since removing a document, part or issue asks for
+  confirmation. I'm correcting that line, pushing, and rerunning the tour.
+  · summary
+
+  Called plugin:playwright:playwright · 1 failed (ctrl+o to expand)
+
+● Bash(sed -i 's/^Every action can be undone, and it all works on a
+      phone\./Almost every action can be undone. Removing something asks you to
+      confirm first. It all wor…)
+  ⎿  Updated README.md +1 -1
+      42  | **Inventory** | Keep count of spare parts, and see them on th
+          e repairs they could fix |
+      43  | **Ask** | Get a morning summary, or ask a question about any
+          home |
+      44 
+      45 -Every action can be undone, and it all works on a phone.       
+      45 +Almost every action can be undone. Removing something asks you 
+         +to confirm first. It all works at phone size too.              
+      46 
+      47  <p align="center">
+      48    <img src="docs/property.png" alt="One home opened beside the 
+          map, with its rent, maintenance, compliance and documents" widt
+          h="72%">
+
+● The browser logged one console error, so I'll find out what it was while the
+  tour reruns.
+
+● Bash(tail -n 5 .playwright-mcp/console-2027-01-01T19-49-07-874Z.log; date +%T)
+  ⎿  (No output)
+
+  Called plugin:playwright:playwright (ctrl+o to expand)
+
+● Every step of the tour runs on the live site, and the earlier error came from
+  an interrupted first run. I'm going to test the gap it exposed: when the demo
+  resets, the page reports the record as gone but still shows the old data.
+  · summary
+
+● Bash(sed -i 's|if (error.status === 409) await load(); // someone else changed
+      it first|if (error.status === 409 \|\| error.status === 404) await
+      load(); // someone…)
+  ⎿  Updated client\main.js +1 -1
+      89      toast(done, false, undo);
+      90    } catch (error) {
+      91      toast(error.status ? error.message : "Could not reach House
+          Let. Nothing was saved.", true);
+      92 -    if (error.status === 409) await load(); // someone else cha
+         -nged it first                                                  
+      92 +    if (error.status === 409 || error.status === 404) await loa
+         +d(); // someone else changed or removed it                     
+      93    }
+      94  }
+      95 
+  ⎿  (timeout 1m 30s)
+
+● Bash(cat > "C:/Users/dnehu/AppData/Local/Temp/claude/s/209380922923/scratchpad
+      /loop.mjs" <<'EOF'
+      const B = "https://houselet.nehushtan.workers.dev";…)
+  ⎿  Running in the background (↓ to manage)
+
+> So when in maintenance. I created one, marked fixed but it should jump to has
+  owner approved?. At the end of the day the customer needs to confirm it is
+  fixed and if they have any extra issues they should contact again. Also when
+  pressing mark not fixed it doesnt jump to issues but instead says 'doesnt
+  exist anymore'
+
+● I'm checking "Mark not fixed" on the live site next, without resets, since my
+  earlier final checks were likely resetting the shared demo you were using.
+  · summary
+
+● Bash(date +%T; cat "C:/Users/dnehu/AppData/Local/Temp/claude/9f7b350ae430b172/
+      6269182b-2f1c-4e4f-9d98-ab32d7a03a18/tasks/baftbqyqb.output"; grep -n
+      "canFix\|canAppro…)
+  ⎿  (No output)
+
+  Called plugin:playwright:playwright (ctrl+o to expand)
+
+● Background command "Repeat report-then-quote on the live site to look for lost
+  records" completed (exit code 0)
+
+● Your error came from my test resets, since "mark not fixed" only fails when
+  something resets in between; the new fix also makes the page refresh itself,
+  and I'm checking it live before pushing and adding your tenant confirmation
+  idea to the README. · summary
+
+● Bash(cat > "C:/Users/dnehu/AppData/Local/Temp/claude/s/209380922923/scratchpad
+      /readme2.mjs" <<'EOF'
+      import { readFileSync, writeFileSync } from "node:fs";…)
+  ⎿  Updated README.md +8 -6
+      116 
+      117  - Anyone with the link can change the demo data, because there
+            are no logins.
+      118  - Homes cannot be added, edited or removed, and a tenant movin
+           g out cannot be recorded. The 20 sample homes are fixed.
+      119 +- The manager marks a repair as fixed. The tenant is not yet a
+          +sked to confirm it.                                           
+      120  - There are no email or text reminders, so the manager has to
+           open the app.
+      121  - Monthly rent charges are not created automatically. The samp
+           le data includes the next one for each tenant.
+      122  - Documents record what has been signed. The files themselves
+           are not stored.
+     ...
+      126 
+      127  ## What I'd build next
+      128 
+      128 -1. Logins, with a separate space for each company             
+      129 -2. Automatic monthly rent charges, and bank feeds to mark rent
+          - as paid                                                      
+      130 -3. File storage and e-signing for contracts and certificates  
+      131 -4. Tenants reporting issues themselves, and owners approving q
+          -uotes by email                                                
+      132 -5. Tenants giving notice, so a home can be advertised before i
+          -t is empty                                                    
+      133 -6. Full accounting, beyond rent in and repairs out            
+      129 +1. A tenant confirmation step: a repair closes only when the t
+          +enant agrees it is fixed, and they can report anything still w
+          +rong                                                          
+      130 +2. Logins, with a separate space for each company             
+      131 +3. Automatic monthly rent charges, and bank feeds to mark rent
+          + as paid                                                      
+      132 +4. File storage and e-signing for contracts and certificates  
+      133 +5. Tenants reporting issues themselves, and owners approving q
+          +uotes by email                                                
+      134 +6. Tenants giving notice, so a home can be advertised before i
+          +t is empty                                                    
+      135 +7. Full accounting, beyond rent in and repairs out            
+
+  Called plugin:playwright:playwright (ctrl+o to expand)
+
+● ⚠️ About 5 minutes left (19:58, hard stop 20:03:33). Stop building and submit
+  now. The live site works, the demo data is clean, and everything is on GitHub.
+
+  The two things you found
+
+  - "Doesn't exist anymore" was my fault. My final tests were resetting the
+    shared demo while you were using it, which wiped your issue. I repeated your
+    steps on the live site without a reset, and Mark not fixed returned the
+    issue to the open list. If a record does disappear, the page now refreshes
+    itself; before, it kept showing the old row.
+  - Owner approval: only non-urgent repairs over £250 wait for the owner. Urgent
+    ones can go straight to fixed, so nobody waits for approval on a broken
+    boiler.
+  - Customer confirming the fix: you're right, and it's a real gap. It needs a
+    new step in the database, rules and tests, which is too risky in 5 minutes.
+    It's now first under "What I'd build next" in the README.
+
+  Final checks
+
+  - Working live: the full repair workflow, letting a home, undo, the assistant,
+    the pop-ups and every tab at phone size. All 21 rule tests pass.
+  - Safety: bad input is refused with clear messages, and I found no passwords
+    or keys in the repo.
+  - README: it now has a "What it does" section, so someone can understand the
+    product without opening it. I also corrected a claim that every action can
+    be undone, because removing something only asks you to confirm.
+
+  Not completed (all listed in the README)
+
+  - Tenant confirmation of repairs
+  - Logins
+  - Adding or editing homes, and recording move-outs
+  - Automatic monthly rent and reminders
+  - Storing document files
+  - Testing on a real phone
+
+  Against the criteria
+
+  - Strongest: the product has one clear purpose, the rules are simple and
+    tested, and the log shows you steering and correcting me.
+  - Weakest: there are no logins, and a repair closes without the tenant's say.
+
+  Submit now
+
+  1. Run /export and don't edit the log.
+  2. Send it with these links:
+     - https://github.com/dan-nehushtan/landlord-project
+     - https://houselet.nehushtan.workers.dev
