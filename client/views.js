@@ -128,7 +128,7 @@ function sparesView(issue, stock) {
 }
 
 // Every step can be taken back. Undoing the first step removes the issue.
-const UNDO_LABEL = { quoted: "Undo quote", approved: "Undo approval", fixed: "Not fixed" };
+const UNDO_LABEL = { quoted: "Undo quote", approved: "Undo approval", fixed: "Mark not fixed" };
 function undoIssue(issue) {
   const path = `/api/issues/${issue.id}/undo`;
   if (issue.status === "reported") return action(path, "Remove", "Issue removed", { quiet: true, ask: "Remove this issue?" });
@@ -170,7 +170,7 @@ function issueView(issue, stock) {
 function chargeState(charge, today) {
   if (charge.paid_date) return chip("green", `Paid ${date(charge.paid_date)}`);
   const late = daysBetween(charge.due_date, today);
-  return late > 0 ? chip("red", `${days(late)} late`) : `Due ${date(charge.due_date)}`;
+  return late > 0 ? chip("red", `${days(late)} late`) : "Not due yet";
 }
 
 function propertyView(p, today, stock) {

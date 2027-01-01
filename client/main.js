@@ -90,6 +90,40 @@ for (const button of document.querySelectorAll("[data-dialog]")) {
   button.addEventListener("click", () => document.getElementById(button.dataset.dialog).showModal());
 }
 
+// ---- The assistant ----
+const openHome = () => {
+  const [name, id] = location.hash.replace(/^#\/?/, "").split("/");
+  return name === "property" ? dashboard?.properties.find((p) => p.id === Number(id)) : undefined;
+};
+
+$("#open-ask").addEventListener("click", () => {
+  const ideas = [openHome() && "What is going on at this home?", "What do I need to know this morning?", "Which rent is overdue?"].filter(Boolean);
+  $("#ask-ideas").replaceChildren(...ideas.map((text) => Object.assign(document.createElement("button"), { type: "button", className: "btn", textContent: text })));
+  $("#ask").showModal();
+  $("#ask-form").question.focus();
+});
+$("#ask-ideas").addEventListener("click", (event) => {
+  if (!event.target.matches("button")) return;
+  $("#ask-form").question.value = event.target.textContent;
+  $("#ask-form").requestSubmit();
+});
+$("#ask-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const button = form.querySelector("button");
+  if (button.disabled) return;
+  button.disabled = true;
+  const answer = $("#answer");
+  answer.hidden = false;
+  answer.textContent = "Looking through your homes…";
+  try {
+    answer.textContent = (await request("/api/ask", { question: form.question.value, homeId: openHome()?.id })).answer;
+  } catch (error) {
+    answer.textContent = error.status ? error.message : "Could not reach HouseLet. Please try again.";
+  }
+  button.disabled = false;
+});
+
 // Pointing at a list row lights up its pin, and the other way round.
 for (const [type, on] of [["mouseover", true], ["mouseout", false], ["focusin", true], ["focusout", false]]) {
   document.addEventListener(type, (event) => {

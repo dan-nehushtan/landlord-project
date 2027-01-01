@@ -37,9 +37,9 @@ input, select { width: 100%; min-height: 40px; padding: 0 var(--space-sm); borde
 .chip.is-green { background: var(--color-green-soft); color: var(--color-green); }
 
 /* Shell */
-.bar { display: flex; align-items: center; gap: var(--space-xl); padding: var(--space-xs) var(--space-lg); border-bottom: 1px solid var(--color-ink); }
+.bar { display: flex; align-items: center; gap: var(--space-sm); padding: var(--space-xs) var(--space-lg); border-bottom: 1px solid var(--color-ink); }
 .wordmark { font-family: var(--font-display); font-size: var(--text-2xl); font-weight: 600; letter-spacing: var(--tracking-display); text-decoration: none; }
-.tabs { flex: 1; display: flex; gap: var(--space-lg); }
+.tabs { flex: 1; display: flex; margin-left: var(--space-lg); gap: var(--space-lg); }
 .tabs a { display: flex; align-items: center; min-height: 44px; font-weight: 500; text-decoration: none; color: var(--color-muted); box-shadow: inset 0 0 0 transparent; }
 .tabs a:hover { color: var(--color-ink); }
 .tabs a[aria-current] { color: var(--color-ink); box-shadow: inset 0 -3px 0 var(--color-ink); }
@@ -53,6 +53,8 @@ input, select { width: 100%; min-height: 40px; padding: 0 var(--space-sm); borde
 .legal h2 { margin-top: 0; font-size: var(--text-2xl); }
 .legal h3 { margin: var(--space-md) 0 var(--space-2xs); }
 .legal form { margin-top: var(--space-lg); }
+.ideas { display: flex; flex-wrap: wrap; gap: var(--space-xs); margin: var(--space-md) 0; }
+.answer { margin-top: var(--space-md); padding-top: var(--space-md); border-top: 1px solid var(--color-rule); white-space: pre-line; }
 
 /* Today */
 .totals { display: flex; flex-wrap: wrap; gap: var(--space-xs) var(--space-xl); padding: var(--space-md) 0; }
@@ -153,7 +155,8 @@ td > a { font-weight: 500; }
   main { padding-inline: var(--space-md); }
   body { padding-bottom: 60px; }
   .bar { justify-content: space-between; padding-inline: var(--space-md); }
-  .tabs { position: fixed; inset: auto 0 0; z-index: var(--z-sticky-nav); display: grid; grid-template-columns: repeat(6, auto); gap: 0; justify-content: space-around; background: var(--color-paper-2); border-top: 1px solid var(--color-ink); }
+  .wordmark { margin-right: auto; }
+  .tabs { position: fixed; margin: 0; inset: auto 0 0; z-index: var(--z-sticky-nav); display: grid; grid-template-columns: repeat(6, auto); gap: 0; justify-content: space-around; background: var(--color-paper-2); border-top: 1px solid var(--color-ink); }
   .tabs a { min-height: 56px; font-size: var(--text-xs); }
   .tabs a[aria-current] { box-shadow: inset 0 3px 0 var(--color-ink); }
   .foot { padding-inline: var(--space-md); }

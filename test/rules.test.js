@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { morningSummary } from "../src/ask.js";
 import { afterQuote, buildDashboard, canApprove, canFix, certificateState, emptyLossPence, londonDate, previousStep, renewedUntil } from "../src/rules.js";
 
 const TODAY = "2027-01-20";
@@ -184,4 +185,17 @@ test("an expired certificate jumps the list, turns the pin red and blocks lettin
   assert.deepEqual([home(d, 2).pin, home(d, 2).reasons], ["red", ["Gas safety certificate expired 1 day ago"]]);
   assert.equal(home(d, 3).pin, "green");
   assert.equal(home(d, 4).readyToLet, false);
+});
+
+test("the morning summary lists only what the rules found", () => {
+  const text = morningSummary(dashboard(
+    { charges: [{ due_date: "2027-01-11" }, { due_date: "2027-01-27" }] },
+    { charges: [{ due_date: "2027-01-28" }] },
+    { issues: [{ type: "no_power" }] },
+  ));
+  assert.match(text, /2 of 3 homes need you, 1 urgently/);
+  assert.match(text, /1\. Home 3: No power/);
+  assert.match(text, /Overdue rent\nHome 1: £1,000, 9 days late/);
+  assert.match(text, /next 7 days\nHome 1: £1,000, due in 7 days/);
+  assert.doesNotMatch(text, /Home 2/);
 });

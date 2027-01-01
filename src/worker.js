@@ -1,3 +1,4 @@
+import { DAILY_LIMIT, ask } from "./ask.js";
 import { ISSUE_TYPES, STANDARD_DOCUMENTS, afterQuote, buildDashboard, canApprove, canFix, londonDate, previousStep, renewedUntil } from "./rules.js";
 import { resetDemo } from "./seed.js";
 
@@ -232,6 +233,24 @@ async function undoRenewal(db, id) {
   );
 }
 
+async function answerQuestion(env, { question, homeId }) {
+  const text = cleanText(question, 300, "Your question");
+  // Count first, in one step, so a burst of questions cannot slip past the limit.
+  await writeOne(
+    env.DB
+      .prepare("INSERT INTO questions_per_day (day, count) VALUES (?, 1) ON CONFLICT (day) DO UPDATE SET count = count + 1 WHERE count < ?")
+      .bind(today(), DAILY_LIMIT),
+    "The assistant has reached today's limit for this demo. Please try again tomorrow.",
+  );
+  const dashboard = await loadDashboard(env.DB);
+  try {
+    return await ask(env.AI, dashboard, text, homeId);
+  } catch (error) {
+    console.error(error);
+    throw new ActionError(503, "The assistant is not available right now. Deal with first is still up to date.");
+  }
+}
+
 // Each action changes the database. The reply is always the whole dashboard,
 // recalculated, so the browser never has to work out a colour or a total.
 const ACTIONS = [
@@ -265,6 +284,9 @@ export default {
     try {
       if (request.method === "GET" && pathname === "/api/dashboard") {
         return Response.json(await loadDashboard(env.DB));
+      }
+      if (request.method === "POST" && pathname === "/api/ask") {
+        return Response.json({ answer: await answerQuestion(env, (await request.json().catch(() => null)) ?? {}) });
       }
       if (request.method === "POST") {
         for (const [pattern, action] of ACTIONS) {

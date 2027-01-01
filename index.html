@@ -20,6 +20,7 @@
         <a href="#/compliance">Compliance</a>
         <a href="#/inventory">Inventory</a>
       </nav>
+      <button id="open-ask" type="button" class="btn btn-main">Ask</button>
       <button id="reset" type="button" class="btn">Reset demo</button>
     </header>
 
@@ -36,6 +37,18 @@
 
     <p id="toast" class="toast" role="status" hidden></p>
 
+    <dialog id="ask" class="legal" aria-labelledby="ask-title">
+      <h2 id="ask-title">Ask HouseLet</h2>
+      <p>Ask about any home, rent, repair or certificate. AI answers can be wrong, so check before you act.</p>
+      <div id="ask-ideas" class="ideas"></div>
+      <form id="ask-form" class="inline">
+        <label>Your question<input name="question" maxlength="300" required autocomplete="off" /></label>
+        <button class="btn btn-main">Ask</button>
+      </form>
+      <p id="answer" class="answer" aria-live="polite" hidden></p>
+      <form method="dialog"><button class="btn">Close</button></form>
+    </dialog>
+
     <dialog id="privacy" class="legal" aria-labelledby="privacy-title">
       <h2 id="privacy-title">Privacy policy</h2>
       <p>HouseLet is a public demo. Every home and tenant in the sample data is invented.</p>
@@ -45,6 +58,8 @@
       <p>There are no accounts, no cookies, no advertising and no analytics trackers.</p>
       <h3>Who else is involved</h3>
       <p>Cloudflare hosts the site and database. To deliver and protect the site it handles technical data such as your IP address and keeps request logs.</p>
+      <h3>The assistant</h3>
+      <p>Your question and the demo data are sent to an AI model run by Cloudflare to write the answer. We count questions each day but do not save what you ask.</p>
       <h3>Removing something</h3>
       <p>Press Reset demo to delete everything that visitors have added.</p>
       <form method="dialog"><button class="btn btn-main">Close</button></form>
@@ -57,7 +72,7 @@
       <h3>Fair use</h3>
       <p>Do not enter personal, confidential or offensive content, and do not try to disrupt the site.</p>
       <h3>Figures and dates</h3>
-      <p>Money at stake, urgency and certificate dates are worked out from the sample data. They are not legal, financial or safety advice.</p>
+      <p>Money at stake, urgency and certificate dates are worked out from the sample data. The assistant’s answers are written by AI and can be wrong. None of it is legal, financial or safety advice.</p>
       <h3>No guarantee</h3>
       <p>The demo is provided as it is, without any promise that it will be available or free of errors.</p>
       <form method="dialog"><button class="btn btn-main">Close</button></form>
