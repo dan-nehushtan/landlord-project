@@ -10,6 +10,16 @@ HouseLet is a web app for the manager at a small company looking after about 20 
 
 > **About this demo.** HouseLet was built and deployed in under an hour for a take-home assessment, using Claude Code. Every home and tenant is invented. There are no logins, so everyone shares the same data: change anything you like, then press **Reset demo**. [Known limits](#known-limits) lists what a one-hour build leaves out.
 
+## What it does
+
+HouseLet takes the manager from "what is wrong?" to "it is sorted" in one place:
+
+1. **Shows what needs attention.** The home page ranks every home that needs something and gives the reason, such as "Gas safety certificate expired". The same numbers appear on a map: red means act now, amber means it needs attention and green means nothing to do.
+2. **Shows what it is costing.** Each home shows the overdue rent, the rent lost while it is empty and the repairs still to pay for. The totals run along the top.
+3. **Opens the whole home.** One page holds the tenant, rent, repairs, safety certificates, documents and past issues.
+4. **Moves the job along.** The manager reports a repair, adds a quote, records the owner's approval and marks it fixed. Rent can be marked as paid, an empty home as let and a certificate as renewed.
+5. **Updates the list straight away.** Once a job is done, the home moves down the list or turns green, and the totals change.
+
 ## Why
 
 Rent sits in a spreadsheet, repairs in a phone and certificates in a drawer. With 20 homes, nobody can see what needs doing first, so small problems get missed until they are expensive.
@@ -32,7 +42,7 @@ HouseLet is worth paying for if it does three things:
 | **Inventory** | Keep count of spare parts, and see them on the repairs they could fix |
 | **Ask** | Get a morning summary, or ask a question about any home |
 
-Every action can be undone, and it all works on a phone.
+Almost every action can be undone. Removing something asks you to confirm first. It all works at phone size too.
 
 <p align="center">
   <img src="docs/property.png" alt="One home opened beside the map, with its rent, maintenance, compliance and documents" width="72%">
@@ -105,8 +115,11 @@ To deploy your own copy, run `npx cf d1 create --name houselet`. Put the new dat
 ## Known limits
 
 - Anyone with the link can change the demo data, because there are no logins.
+- Homes cannot be added, edited or removed, and a tenant moving out cannot be recorded. The 20 sample homes are fixed.
+- There are no email or text reminders, so the manager has to open the app.
 - Monthly rent charges are not created automatically. The sample data includes the next one for each tenant.
 - Documents record what has been signed. The files themselves are not stored.
+- The phone layout was checked at phone size in a browser, not on a real phone.
 - AI answers can be wrong, and the app says so.
 - The privacy policy and terms describe this demo. A real service would need them checked by a solicitor.
 
