@@ -1,6 +1,6 @@
 // Invented sample data: made-up streets and tenants in real London areas.
 // Dates are counted back from the moment of the reset, so the demo is always fresh.
-import { londonDate } from "./rules.js";
+import { STANDARD_DOCUMENTS, londonDate } from "./rules.js";
 
 // late: days overdue for each unpaid charge. empty: days since the tenant left.
 // ready: keys back and home cleaned. next: [new tenant, days until they move in].
@@ -45,6 +45,7 @@ const STOCK = [
 const CERTIFICATE_DAYS = { "15 gas": -12, "12 gas": 9, "8 electrical": 18 };
 const certificateDays = (id) => ({
   gas: 45 + ((id * 37) % 300),
+  alarms: 50 + ((id * 53) % 290),
   electrical: 60 + ((id * 131) % 1700),
   epc: 90 + ((id * 211) % 3400),
 });
@@ -57,7 +58,7 @@ export function resetDemo(db, now = Date.now()) {
       .prepare(`INSERT INTO ${table} (${Object.keys(row)}) VALUES (${Object.keys(row).map(() => "?")})`)
       .bind(...Object.values(row));
 
-  const statements = ["stock", "certificates", "issues", "rent_charges", "tenancies", "properties"].map((t) => db.prepare(`DELETE FROM ${t}`));
+  const statements = ["documents", "stock", "certificates", "issues", "rent_charges", "tenancies", "properties"].map((t) => db.prepare(`DELETE FROM ${t}`));
 
   HOMES.forEach(([address, area, lat, lng, rent, tenant, { late = [], empty = null, ready = false, next = null, issues = [] }], index) => {
     const id = index + 1;
@@ -110,6 +111,16 @@ export function resetDemo(db, now = Date.now()) {
       );
     }
   });
+
+  // Tenants already living there have signed everything except one page. New tenants have not.
+  for (const name of STANDARD_DOCUMENTS) {
+    statements.push(
+      db
+        .prepare("INSERT INTO documents (tenancy_id, name, signed_on) SELECT id, ?1, CASE WHEN start_date <= ?2 THEN start_date END FROM tenancies WHERE end_date IS NULL")
+        .bind(name, day(0)),
+    );
+  }
+  statements.push(db.prepare("UPDATE documents SET signed_on = NULL WHERE tenancy_id = 13 AND name = 'Smoke alarm rules'"));
 
   for (const [name, quantity, minimum, issue_type] of STOCK) {
     statements.push(insert("stock", { name, quantity, minimum, issue_type }));

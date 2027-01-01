@@ -1,17 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { afterQuote, buildDashboard, canApprove, canFix, certificateState, emptyLossPence, londonDate, renewedUntil } from "../src/rules.js";
+import { afterQuote, buildDashboard, canApprove, canFix, certificateState, emptyLossPence, londonDate, previousStep, renewedUntil } from "../src/rules.js";
 
 const TODAY = "2027-01-20";
 
 // Build a small portfolio: each home is { rent, endDate, charges, issues }.
 function dashboard(...homes) {
-  const data = { properties: [], tenancies: [], charges: [], issues: [] };
+  const data = { properties: [], tenancies: [], charges: [], issues: [], certificates: [] };
   homes.forEach((home, index) => {
     const id = index + 1;
     data.properties.push({ id, address: `Home ${id}`, rent_pence: home.rent ?? 100_000 });
     data.tenancies.push({ id, property_id: id, tenant_name: "T", start_date: "2026-01-01", end_date: home.endDate ?? null, handover_done_on: home.ready ? "2027-01-12" : null });
     if (home.moveIn) data.tenancies.push({ id: 100 + id, property_id: id, tenant_name: "New", start_date: home.moveIn, end_date: null });
+    for (const c of home.certificates ?? []) data.certificates.push({ property_id: id, type: "gas", ...c });
     for (const c of home.charges ?? []) data.charges.push({ tenancy_id: id, amount_pence: 100_000, paid_date: null, ...c });
     for (const i of home.issues ?? []) {
       data.issues.push({ property_id: id, type: "repair", description: "Tap", status: "reported", quote_pence: null, reported_at: "2027-01-10T09:00:00Z", ...i });
@@ -148,4 +149,39 @@ test("money in and out cover the last 30 days only", () => {
     issues: [{ status: "fixed", quote_pence: 4_000, fixed_at: "2027-01-15T10:00:00Z" }, { status: "fixed", quote_pence: 9_000, fixed_at: "2026-11-15T10:00:00Z" }],
   });
   assert.deepEqual(d.cash, { in: 100_000, out: 4_000 });
+});
+
+test("an issue the manager names follows the level they give it", () => {
+  const d = dashboard(
+    { issues: [{ type: "no_power" }] },
+    { issues: [{ type: "other", custom_label: "Gas smell", custom_level: 1 }] },
+    { issues: [{ type: "other", custom_label: "Wasp nest", custom_level: null }] },
+  );
+  assert.deepEqual(order(d), [2, 1, 3]);
+  assert.match(home(d, 2).reasons[0], /^Gas smell, reported/);
+  assert.deepEqual([home(d, 3).pin, home(d, 3).reasons], ["amber", ["Wasp nest: needs a quote"]]);
+});
+
+test("undo goes back exactly one step", () => {
+  const back = (issue) => previousStep({ quote_pence: null, approval_reason: null, ...issue });
+  assert.equal(back({ status: "reported" }), null);
+  assert.equal(back({ status: "fixed" }).status, "reported");
+  assert.equal(back({ status: "fixed", quote_pence: 9, approval_reason: "owner" }).status, "approved");
+  const unapproved = back({ status: "approved", quote_pence: 30_000, approval_reason: "owner" });
+  assert.deepEqual([unapproved.status, unapproved.quote_pence, unapproved.approval_reason], ["quoted", 30_000, null]);
+  const unquoted = back({ status: "approved", quote_pence: 100, approval_reason: "under_limit" });
+  assert.deepEqual([unquoted.status, unquoted.quote_pence], ["reported", null]);
+});
+
+test("an expired certificate jumps the list, turns the pin red and blocks letting", () => {
+  const d = dashboard(
+    { issues: [{ type: "no_heating", reported_at: "2026-12-01T09:00:00Z" }] },
+    { certificates: [{ expires_on: "2027-01-19" }] },
+    { certificates: [{ expires_on: "2027-01-20" }] },
+    { endDate: "2027-01-10", ready: true, certificates: [{ expires_on: "2027-01-18" }] },
+  );
+  assert.deepEqual(order(d), [4, 2, 1]);
+  assert.deepEqual([home(d, 2).pin, home(d, 2).reasons], ["red", ["Gas safety certificate expired 1 day ago"]]);
+  assert.equal(home(d, 3).pin, "green");
+  assert.equal(home(d, 4).readyToLet, false);
 });

@@ -1,3 +1,4 @@
+import { enableMap } from "./map.js";
 import { complianceView, inventoryView, maintenanceView, propertiesView, rentView, todayView } from "./views.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -11,6 +12,7 @@ function render() {
   const [name, id] = location.hash.replace(/^#\/?/, "").split("/");
   const view = VIEWS[name];
   screen.innerHTML = view ? view(dashboard) : todayView(dashboard, name === "property" ? Number(id) : undefined);
+  enableMap();
   for (const tab of document.querySelectorAll("#tabs a")) {
     const current = tab.hash === (view ? `#/${name}` : "#/");
     current ? tab.setAttribute("aria-current", "page") : tab.removeAttribute("aria-current");
@@ -18,13 +20,18 @@ function render() {
 }
 
 let toastTimer;
-function toast(text, isError = false) {
+function toast(text, isError = false, undo = null) {
   const box = $("#toast");
   box.textContent = text;
+  if (undo) {
+    const button = Object.assign(document.createElement("button"), { type: "button", className: "link", textContent: "Undo" });
+    button.addEventListener("click", () => send(undo, {}, "Undone"));
+    box.append(button);
+  }
   box.classList.toggle("is-error", isError);
   box.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (box.hidden = true), isError ? 7000 : 3000);
+  toastTimer = setTimeout(() => (box.hidden = true), isError || undo ? 7000 : 3000);
 }
 
 async function request(path, body) {
@@ -45,11 +52,11 @@ async function load() {
   }
 }
 
-async function send(path, body, done) {
+async function send(path, body, done, undo) {
   try {
     dashboard = await request(path, body);
     render();
-    toast(done);
+    toast(done, false, undo);
   } catch (error) {
     toast(error.status ? error.message : "Could not reach HouseLet. Nothing was saved.", true);
     if (error.status === 409) await load(); // someone else changed it first
@@ -64,12 +71,13 @@ document.addEventListener("submit", async (event) => {
   if (!form) return;
   event.preventDefault();
   if (performance.now() < ignoreUntil) return;
+  if (form.dataset.confirm && !confirm(form.dataset.confirm)) return;
   ignoreUntil = Infinity;
   const button = form.querySelector("button");
-  const { quotePounds, ...body } = Object.fromEntries(new FormData(form));
+  const { quotePounds, home, ...body } = Object.fromEntries(new FormData(form));
   if (quotePounds) body.quotePence = Math.round(Number(quotePounds) * 100);
   button.disabled = true;
-  await send(form.dataset.action, body, form.dataset.done);
+  await send(form.dataset.action.replace(":home", home), body, form.dataset.done, form.dataset.undo);
   button.disabled = false;
   ignoreUntil = performance.now() + 600;
 });

@@ -13,7 +13,7 @@ const find = (d, id) => d.properties.find((p) => p.id === id);
 const sumsMatch = (d) => assert.equal(d.totals.atStake, d.properties.reduce((t, p) => t + p.atStake, 0));
 
 let d = await call("/api/reset", {});
-assert.deepEqual(d.properties.slice(0, 3).map((p) => p.id), [2, 11, 1], "alarm, then oldest urgent");
+assert.deepEqual(d.properties.slice(0, 3).map((p) => p.id), [15, 2, 11], "expired gas certificate, dead alarm, then the oldest major repair");
 
 // An everyday repair over £250: report, quote, approve, fix.
 d = await call("/api/properties/12/issues", { type: "repair", description: "Broken <b>gate</b>" });
@@ -34,7 +34,7 @@ await call(`/api/issues/${gate.id}/fix`, {}, 409);
 
 // An urgent issue goes above all money and can be fixed without a quote.
 d = await call("/api/properties/13/issues", { type: "door_lock", description: "Front door will not lock" });
-assert.equal(find(d, 13).rank, 4);
+assert.equal(find(d, 13).rank, 5);
 d = await call(`/api/issues/${find(d, 13).issues[0].id}/fix`, {});
 assert.equal(find(d, 13).pin, "green");
 
@@ -48,7 +48,7 @@ assert.equal(find(d, 10).pin, "green");
 await call(`/api/charges/${owed[1].id}/paid`, {}, 409);
 
 // Letting an empty home stops its losses, and only works once.
-assert.equal(find(d, 4).rank, 4, "ready to let comes straight after the urgent homes");
+assert.equal(find(d, 4).rank, 5, "ready to let comes straight after the urgent homes");
 await call("/api/properties/4/let", { tenantName: "  ", moveIn: d.today }, 400);
 await call("/api/properties/4/let", { tenantName: "Nadia Marsh", moveIn: "2020-01-01" }, 400);
 d = await call("/api/properties/4/let", { tenantName: "Nadia Marsh", moveIn: d.today });
@@ -78,6 +78,40 @@ assert.ok(gas.expires_on < d.today);
 d = await call(`/api/certificates/${gas.id}/renew`, {});
 assert.ok(find(d, 15).certificates.find((c) => c.type === "gas").expires_on > d.today);
 
+// Undo: every action can be taken back, leaving the dashboard as it was.
+d = await call("/api/reset", {});
+async function roundTrip(action, body, undo) {
+  const before = await call("/api/dashboard");
+  const after = await call(action, body);
+  assert.notDeepEqual(after, before, `${action} should change something`);
+  const undone = await call(typeof undo === "function" ? undo(after) : undo, {});
+  const ignoreIds = (data) => JSON.parse(JSON.stringify(data, (key, value) => (key === "id" ? undefined : value)));
+  assert.deepEqual(ignoreIds(undone), ignoreIds(before), `${action} should undo cleanly`);
+}
+const lateCharge = find(d, 3).charges.find((c) => !c.paid_date && c.due_date < d.today).id;
+const leak = find(d, 11).issues[0].id;
+const unsigned = find(d, 13).documents.find((x) => !x.signed_on).id;
+const spare = d.stock[0].id;
+await roundTrip(`/api/charges/${lateCharge}/paid`, {}, `/api/charges/${lateCharge}/undo`);
+await roundTrip(`/api/issues/${leak}/fix`, {}, `/api/issues/${leak}/undo`);
+await roundTrip(`/api/issues/${find(d, 6).issues[0].id}/approve`, {}, `/api/issues/${find(d, 6).issues[0].id}/undo`);
+await roundTrip(`/api/issues/${find(d, 7).issues[0].id}/quote`, { quotePence: 30_000 }, `/api/issues/${find(d, 7).issues[0].id}/undo`);
+await roundTrip("/api/properties/12/issues", { type: "other", customLabel: "Gas smell", customLevel: "1", description: "By the meter" }, (x) => `/api/issues/${find(x, 12).issues[0].id}/undo`);
+await roundTrip("/api/properties/4/let", { tenantName: "Nadia Marsh", moveIn: d.today }, "/api/properties/4/let/undo");
+await roundTrip("/api/properties/9/handover", {}, "/api/properties/9/handover/undo");
+const gasId = find(d, 15).certificates.find((c) => c.type === "gas").id;
+await roundTrip(`/api/certificates/${gasId}/renew`, {}, `/api/certificates/${gasId}/undo`);
+await roundTrip(`/api/documents/${unsigned}/sign`, {}, `/api/documents/${unsigned}/undo`);
+await roundTrip("/api/properties/13/documents", { name: "Pet agreement" }, (x) => `/api/documents/${find(x, 13).documents.at(-1).id}/remove`);
+await roundTrip(`/api/stock/${spare}/use`, {}, `/api/stock/${spare}/add`);
+await roundTrip("/api/stock", { name: "Door handles", quantity: "3", minimum: "1" }, (x) => `/api/stock/${x.stock.find((s) => s.name === "Door handles").id}/remove`);
+await call("/api/properties/12/let/undo", {}, 409);
+await call("/api/properties/4/documents", { name: "No tenant here" }, 409);
+await call("/api/properties/12/issues", { type: "other", description: "No name given" }, 400);
+await call("/api/stock", { name: "Bad", quantity: "-1", minimum: "1" }, 400);
+await call("/api/stock", { name: "Bad", quantity: "", minimum: "1" }, 400);
+d = await call("/api/dashboard");
+
 await call("/api/properties/999/issues", { type: "repair", description: "x" }, 404);
 await call("/api/properties/1/issues", { type: "constructor", description: "x" }, 400);
 await call("/api/nothing", {}, 404);
@@ -86,5 +120,5 @@ await call("/api/nothing", {}, 404);
 sumsMatch(d);
 assert.deepEqual(await call("/api/dashboard"), d);
 d = await call("/api/reset", {});
-assert.equal(d.totals.urgent, 3);
+assert.equal(d.totals.urgent, 4);
 console.log("Workflow passed");
