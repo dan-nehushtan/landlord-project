@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>HouseLet: which home needs you today?</title>
+    <meta name="description" content="See which rental home needs you first, and what it is costing you." />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 3 3 14v15h26V14z' fill='%23123b3a'/><path d='M13 29v-9h6v9z' fill='%23fff'/></svg>" />
+    <link rel="stylesheet" href="/client/style.css" />
+  </head>
+  <body>
+    <header>
+      <h1>House<span>Let</span></h1>
+      <dl id="totals"></dl>
+      <button id="reset" type="button" class="quiet">Reset demo data</button>
+    </header>
+    <main>
+      <div id="map" aria-label="Map of properties"></div>
+      <aside id="side" aria-live="polite"><p class="note">Loading properties…</p></aside>
+    </main>
+    <p id="message" role="alert" hidden></p>
+    <script type="module" src="/client/main.js"></script>
+  </body>
+</html>
