@@ -20,13 +20,18 @@ const VIEWS = {
 let dashboard = null;
 
 // The address after # says what is open, so refresh, back and shared links work.
+// #/properties/3 is a home's own page; #/property/3 is the same home beside the map.
+function readAddress() {
+  const [name, id] = location.hash.replace(/^#\/?/, "").split("/");
+  const showsHome = name === "property" || name === "properties";
+  return { name, homeId: showsHome && id ? Number(id) : undefined };
+}
+
 function render() {
   if (!dashboard) return;
-  const [name, id] = location.hash.replace(/^#\/?/, "").split("/");
+  const { name, homeId } = readAddress();
   const view = VIEWS[name];
-  screen.innerHTML = view
-    ? view(dashboard)
-    : todayView(dashboard, name === "property" ? Number(id) : undefined);
+  screen.innerHTML = (view ?? todayView)(dashboard, homeId);
   enableMap();
   for (const tab of document.querySelectorAll("#tabs a")) {
     const current = tab.hash === (view ? `#/${name}` : "#/");
@@ -117,10 +122,7 @@ for (const button of document.querySelectorAll("[data-dialog]")) {
 }
 
 // ---- The assistant ----
-const openHome = () => {
-  const [name, id] = location.hash.replace(/^#\/?/, "").split("/");
-  return name === "property" ? dashboard?.properties.find((p) => p.id === Number(id)) : undefined;
-};
+const openHome = () => dashboard?.properties.find((p) => p.id === readAddress().homeId);
 
 $("#open-ask").addEventListener("click", () => {
   const ideas = [

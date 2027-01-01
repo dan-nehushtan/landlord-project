@@ -26,7 +26,9 @@ const APPROVAL_LABEL = {
 };
 
 const chip = (colour, text) => `<span class="chip is-${colour}">${text}</span>`;
-const homeLink = (p) => `<a href="#/property/${p.id}">${esc(p.address)}</a><small>${esc(p.area)}</small>`;
+// Tables open the home's own page. The map and the Today list open it beside the map.
+const homeLink = (p) =>
+  `<a href="#/properties/${p.id}">${esc(p.address)}</a><small>${esc(p.area)}</small>`;
 // Every button that changes something is a form. main.js sends it to the server.
 const action = (path, label, done, { main = false, quiet = false, undo = "", ask = "" } = {}) =>
   `<form data-action="${path}" data-done="${done}" ${undo && `data-undo="${undo}"`} ${ask && `data-confirm="${ask}"`}>
@@ -221,11 +223,11 @@ function chargeState(charge, today) {
   return late > 0 ? chip("red", `${days(late)} late`) : "Not due yet";
 }
 
-function propertyView(p, today, stock) {
+function propertyView(p, { today, stock }, back) {
   const open = p.issues.filter((i) => i.status !== "fixed");
   const past = p.issues.filter((i) => i.status === "fixed");
   return `
-    <a class="back" href="#/">Back to the list</a>
+    ${back}
     <h1>${esc(p.address)}</h1>
     <p class="quiet">${esc(p.area)}</p>
     <p class="status">${chip(p.pin, PIN_LABEL[p.pin])}${p.atStake ? `<strong>${pounds(p.atStake)} at stake</strong>` : ""}</p>
@@ -237,6 +239,7 @@ function propertyView(p, today, stock) {
     ${p.tenant ? "" : emptyHomeView(p, today)}
     ${p.canUndoLet ? action(`/api/properties/${p.id}/let/undo`, "Undo letting", "Letting undone", { quiet: true, ask: "Undo this letting? The new tenant, their first rent and their documents will be removed." }) : ""}
 
+    <div class="columns"><div>
     <h2>Rent</h2>
     <ul class="lines">${p.charges
       .map(
@@ -249,7 +252,7 @@ function propertyView(p, today, stock) {
     ${open.length ? `<ul class="issues">${open.map((i) => issueView(i, stock)).join("")}</ul>` : `<p class="quiet">No open issues.</p>`}
     <details class="report"><summary class="btn">Report an issue</summary>
       ${issueForm(p.id)}</details>
-
+    </div><div>
     <h2>Compliance</h2>
     <ul class="lines">${p.certificates
       .map(
@@ -267,24 +270,34 @@ function propertyView(p, today, stock) {
     ${p.tenant || p.nextTenant ? `<details class="report"><summary class="btn">Add a document</summary>${documentForm(p.id)}</details>` : ""}
 
     <h2>Past issues</h2>
-    ${past.length ? `<ul class="issues">${past.map((i) => issueView(i, stock)).join("")}</ul>` : `<p class="quiet">Nothing fixed here yet.</p>`}`;
+    ${past.length ? `<ul class="issues">${past.map((i) => issueView(i, stock)).join("")}</ul>` : `<p class="quiet">Nothing fixed here yet.</p>`}
+    </div></div>`;
 }
 
 export function todayView(dashboard, openId) {
-  const { properties, stock, today } = dashboard;
+  const { properties } = dashboard;
   const open = properties.find((p) => p.id === openId);
   const side =
     openId === undefined
       ? queueView(properties)
       : open
-        ? propertyView(open, today, stock)
+        ? propertyView(open, dashboard, `<a class="back" href="#/">Back to the list</a>`)
         : `<p class="empty">That home does not exist. <a href="#/">Back to the list</a></p>`;
   return `${totalsView(dashboard)}<div class="today ${open ? "has-open" : ""}"><div class="left">${mapView(properties, openId)}${comingUpView(dashboard)}</div><section class="side">${side}</section></div>`;
 }
 
 // ---- The other tabs: the same facts, grouped by job ----
 
-export function propertiesView({ properties }) {
+// One home on a page of its own, under the Properties tab.
+function homePage(dashboard, id) {
+  const back = `<a class="back" href="#/properties">Back to all properties</a>`;
+  const home = dashboard.properties.find((p) => p.id === id);
+  return `<div class="home">${home ? propertyView(home, dashboard, back) : `<p class="empty">That home does not exist.</p>${back}`}</div>`;
+}
+
+export function propertiesView(dashboard, openId) {
+  if (openId !== undefined) return homePage(dashboard, openId);
+  const { properties } = dashboard;
   const rows = properties.map((p) => [
     homeLink(p),
     p.tenant

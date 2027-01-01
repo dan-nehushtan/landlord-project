@@ -25,7 +25,7 @@ HouseLet is worth paying for if it does three things:
 | Tab | What you can do |
 |---|---|
 | **Today** | See the ranked list, a map you can drag and zoom, money in and out, rent due soon and move-ins |
-| **Properties** | Open any home to see its tenant, rent, repairs, certificates, documents and past issues |
+| **Properties** | Open any home on its own page to see its tenant, rent, repairs, certificates, documents and past issues |
 | **Maintenance** | Report an issue, including ones you name yourself, and move it from reported to quoted, approved and fixed |
 | **Rent** | See what is overdue and mark it as paid |
 | **Compliance** | Track certificates and which documents each tenant still has to sign |
